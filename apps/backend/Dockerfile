@@ -2,7 +2,7 @@
 # Construite depuis la racine du dépôt :
 #   docker build -f apps/backend/Dockerfile -t tomodachi-api .
 
-FROM node:22-bookworm-slim AS base
+FROM node:26-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
 RUN corepack enable && apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /repo
@@ -23,7 +23,7 @@ RUN pnpm --filter @tomodachi/backend exec prisma generate \
  && cp -r apps/backend/dist /out/dist
 
 # 3. Image finale, légère, sans les outils de compilation.
-FROM node:22-bookworm-slim AS runner
+FROM node:26-bookworm-slim AS runner
 ARG GIT_SHA=dev
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
