@@ -37,6 +37,11 @@
         "src/tokens.ts",
         "../../apps/mobile/src/global.css"
       ]
+    },
+    "test": {
+      "dependsOn": [
+        "^build"
+      ]
     }
   }
 }

@@ -17,7 +17,10 @@
     "tokens": "pnpm --filter @tomodachi/design-tokens run build",
     "db:up": "docker compose -f infra/docker/docker-compose.yml up -d",
     "db:down": "docker compose -f infra/docker/docker-compose.yml down",
-    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,css}\""
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,css}\"",
+    "test": "turbo run test",
+    "test:e2e": "pnpm --filter @tomodachi/backend test:e2e",
+    "seed": "pnpm --filter @tomodachi/backend db:seed"
   },
   "devDependencies": {
     "prettier": "3.6.2",

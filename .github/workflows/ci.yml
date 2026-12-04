@@ -5,8 +5,13 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verifier:
+    name: Vérifier (types, lint, build, tests unitaires)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,3 +24,45 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm build
+      - run: pnpm --filter @tomodachi/backend test
+
+  e2e:
+    name: Tests de bout en bout de l'API
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: tomodachi
+          POSTGRES_PASSWORD: tomodachi
+          POSTGRES_DB: tomodachi_test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U tomodachi" --health-interval 5s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run build --filter=@tomodachi/types
+      - run: pnpm --filter @tomodachi/backend test:e2e
+        env:
+          TEST_DATABASE_URL: postgresql://tomodachi:tomodachi@localhost:5432/tomodachi_test
+          TEST_REDIS_URL: redis://localhost:6379/1
+
+  secrets:
+    name: Recherche de secrets (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

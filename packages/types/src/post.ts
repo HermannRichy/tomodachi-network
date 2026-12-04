@@ -4,17 +4,19 @@ import { z } from 'zod';
 export const ReactionKind = z.enum(['sugoi', 'kawaii', 'nani']);
 export type ReactionKind = z.infer<typeof ReactionKind>;
 
-/** Un spoiler est toujours lié à un anime et à un épisode. */
+/** Un spoiler est toujours lié à un anime et à un épisode. `text` est la partie masquée. */
 export const Spoiler = z.object({
-  animeId: z.string(),
-  episode: z.number().int().min(1),
+  animeId: z.string().min(1),
+  episode: z.number().int().min(1).max(5000),
+  text: z.string().max(500).optional(),
 });
 export type Spoiler = z.infer<typeof Spoiler>;
 
 export const CreatePostInput = z.object({
-  text: z.string().min(1).max(500),
+  text: z.string().trim().min(1).max(500),
   mediaIds: z.array(z.string()).max(4).default([]),
   animeIds: z.array(z.string()).max(3).default([]),
+  /** Hashtags en plus de ceux écrits dans le texte (ils sont extraits automatiquement). */
   hashtags: z.array(z.string().max(40)).max(10).default([]),
   spoiler: Spoiler.nullable().default(null),
   visibility: z.enum(['public', 'nakama', 'guild']).default('public'),

@@ -1,10 +1,86 @@
-import { Module } from '@nestjs/common';
-import { AppController } from './app.controller.js';
-import { AppService } from './app.service.js';
+import { BullModule } from '@nestjs/bullmq';
+import { Module, type DynamicModule } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { EventEmitter2, EventEmitterModule } from '@nestjs/event-emitter';
+import { ScheduleModule } from '@nestjs/schedule';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { AuthModule } from '@thallesp/nestjs-better-auth';
+import { LoggerModule } from 'nestjs-pino';
+import { AnimesModule } from './animes/animes.module.js';
+import { createAuth } from './auth/auth.js';
+import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
+import { AppThrottlerGuard } from './common/throttler.guard.js';
+import { env } from './config/env.js';
+import { GamificationModule } from './gamification/gamification.module.js';
+import { GuildsModule } from './guilds/guilds.module.js';
+import { HealthModule } from './health/health.module.js';
+import { JobsModule } from './jobs/jobs.module.js';
+import { MailModule } from './mail/mail.module.js';
+import { MailService } from './mail/mail.service.js';
+import { MentorshipModule } from './mentorship/mentorship.module.js';
+import { MessagingModule } from './messaging/messaging.module.js';
+import { ModerationModule } from './moderation/moderation.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
+import { PostsModule } from './posts/posts.module.js';
+import { PrismaModule } from './prisma/prisma.module.js';
+import { PrismaService } from './prisma/prisma.service.js';
+import { RealtimeModule } from './realtime/realtime.module.js';
+import { RedisModule } from './redis/redis.module.js';
+import { SocialModule } from './social/social.module.js';
+import { StorageModule } from './storage/storage.module.js';
+import { UploadsModule } from './uploads/uploads.module.js';
+import { UsersModule } from './users/users.module.js';
+
+const jobs: DynamicModule[] = env.JOBS_ENABLED
+  ? [ScheduleModule.forRoot(), { module: JobsModule }]
+  : [];
 
 @Module({
-  imports: [],
-  controllers: [AppController],
-  providers: [AppService],
+  imports: [
+    LoggerModule.forRoot({
+      pinoHttp: {
+        level: env.LOG_LEVEL,
+        transport: env.NODE_ENV === 'development' ? { target: 'pino-pretty', options: { singleLine: true } } : undefined,
+        redact: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
+        autoLogging: { ignore: (req) => req.url?.startsWith('/api/health') ?? false },
+        customProps: () => ({ version: env.GIT_SHA }),
+      },
+    }),
+    EventEmitterModule.forRoot(),
+    ThrottlerModule.forRoot({
+      throttlers: [{ name: 'default', ttl: 60_000, limit: 120 }],
+      skipIf: () => env.NODE_ENV === 'test',
+    }),
+    BullModule.forRoot({ connection: { url: env.REDIS_URL } }),
+    PrismaModule,
+    RedisModule,
+    MailModule,
+    StorageModule,
+    AuthModule.forRootAsync({
+      inject: [PrismaService, MailService, EventEmitter2],
+      useFactory: (prisma: PrismaService, mail: MailService, events: EventEmitter2) => ({
+        auth: createAuth({ prisma, mail, events }),
+        disableTrustedOriginsCors: true,
+      }),
+    }),
+    RealtimeModule,
+    NotificationsModule,
+    SocialModule,
+    AnimesModule,
+    GamificationModule,
+    UsersModule,
+    UploadsModule,
+    PostsModule,
+    GuildsModule,
+    MessagingModule,
+    MentorshipModule,
+    ModerationModule,
+    HealthModule,
+    ...jobs,
+  ],
+  providers: [
+    { provide: APP_GUARD, useClass: AppThrottlerGuard },
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+  ],
 })
 export class AppModule {}

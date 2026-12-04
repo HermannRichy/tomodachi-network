@@ -28,3 +28,4 @@ Thumbs.db
 
 # Éditeurs
 .idea/
+apps/backend/src/generated/

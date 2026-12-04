@@ -1,0 +1,745 @@
+// Schéma de la base Tomodachi.
+// Les quatre premiers modèles (user, session, account, verification) et twoFactor
+// appartiennent à Better Auth : leurs noms de champs suivent sa convention.
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  importFileExtension    = "js"
+  runtime                = "nodejs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Better Auth ───────────────────────────────────────────────────────────
+
+model User {
+  id               String    @id
+  name             String
+  email            String    @unique
+  emailVerified    Boolean   @default(false)
+  image            String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  // Plugin username
+  username         String?   @unique
+  displayUsername  String?
+  // Plugin twoFactor
+  twoFactorEnabled Boolean?  @default(false)
+  // Plugin admin : rôle (user, moderator, admin) et suspension
+  role             String?   @default("user")
+  banned           Boolean?  @default(false)
+  banReason        String?
+  banExpires       DateTime?
+
+  sessions   Session[]
+  accounts   Account[]
+  twoFactors TwoFactor[]
+
+  profile           Profile?
+  favoriteAnimes    FavoriteAnime[]
+  watchlist         WatchlistEntry[]
+  following         Follow[]             @relation("follower")
+  followers         Follow[]             @relation("following")
+  blocking          Block[]              @relation("blocker")
+  blockedBy         Block[]              @relation("blocked")
+  media             Media[]
+  posts             Post[]
+  comments          Comment[]
+  reactions         Reaction[]
+  commentReactions  CommentReaction[]
+  guildMembership   GuildMember?
+  guildRequests     GuildJoinRequest[]
+  ownedGuilds       Guild[]
+  challengeProgress ChallengeProgress[]
+  expEvents         ExpEvent[]
+  conversations     ConversationMember[]
+  messages          Message[]
+  notifications     Notification[]       @relation("recipient")
+  sentNotifications Notification[]       @relation("actor")
+  pushTokens        PushToken[]
+  reports           Report[]             @relation("reporter")
+  resolvedReports   Report[]             @relation("resolver")
+  warnings          Warning[]            @relation("warned")
+  issuedWarnings    Warning[]            @relation("issuer")
+  senpaiOf          Mentorship[]         @relation("senpai")
+  kohaiOf           Mentorship?          @relation("kohai")
+  mentorRequestsOut MentorshipRequest[]  @relation("requestSenpai")
+  mentorRequestsIn  MentorshipRequest[]  @relation("requestKohai")
+
+  @@map("user")
+}
+
+model Session {
+  id             String   @id
+  expiresAt      DateTime
+  token          String   @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  ipAddress      String?
+  userAgent      String?
+  userId         String
+  impersonatedBy String?
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model TwoFactor {
+  id          String   @id
+  secret      String
+  backupCodes String
+  userId      String
+  verified                Boolean?  @default(true)
+  failedVerificationCount Int?      @default(0)
+  lockedUntil             DateTime?
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([secret])
+  @@map("twoFactor")
+}
+
+// ─── Membres ───────────────────────────────────────────────────────────────
+
+enum PlayerClass {
+  stratege
+  mage
+  guerrier
+  barde
+}
+
+model Profile {
+  userId       String      @id
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName  String
+  bio          String?
+  city         String?
+  avatarKey    String?
+  bannerKey    String?
+  playerClass  PlayerClass @default(stratege)
+  /// EXP cumulée depuis l'inscription : le niveau en découle.
+  exp          Int         @default(0)
+  level        Int         @default(1)
+  coins        Int         @default(100)
+  isPrivate    Boolean     @default(false)
+  hideSpoilers Boolean     @default(true)
+  pushEnabled  Boolean     @default(true)
+  warningCount Int         @default(0)
+  onboardedAt  DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@map("profile")
+}
+
+enum FollowStatus {
+  pending
+  accepted
+}
+
+model Follow {
+  followerId  String
+  followingId String
+  status      FollowStatus @default(accepted)
+  createdAt   DateTime     @default(now())
+  follower    User         @relation("follower", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User         @relation("following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followingId])
+  @@index([followingId, status])
+  @@map("follow")
+}
+
+model Block {
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+  blocker   User     @relation("blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("block")
+}
+
+model Mentorship {
+  kohaiId   String   @id
+  senpaiId  String
+  createdAt DateTime @default(now())
+  kohai     User     @relation("kohai", fields: [kohaiId], references: [id], onDelete: Cascade)
+  senpai    User     @relation("senpai", fields: [senpaiId], references: [id], onDelete: Cascade)
+
+  @@index([senpaiId])
+  @@map("mentorship")
+}
+
+model MentorshipRequest {
+  senpaiId  String
+  kohaiId   String
+  createdAt DateTime @default(now())
+  senpai    User     @relation("requestSenpai", fields: [senpaiId], references: [id], onDelete: Cascade)
+  kohai     User     @relation("requestKohai", fields: [kohaiId], references: [id], onDelete: Cascade)
+
+  @@id([senpaiId, kohaiId])
+  @@index([kohaiId])
+  @@map("mentorship_request")
+}
+
+// ─── Animes ────────────────────────────────────────────────────────────────
+
+model Anime {
+  /// Identifiant AniList (ou « demo-… » pour les données de démonstration).
+  id            String           @id
+  title         String
+  titleNative   String?
+  coverUrl      String?
+  bannerUrl     String?
+  episodes      Int?
+  year          Int?
+  genres        String[]
+  averageScore  Int?
+  status        String?
+  nextEpisodeAt DateTime?
+  fetchedAt     DateTime         @default(now())
+  favorites     FavoriteAnime[]
+  watchlist     WatchlistEntry[]
+  posts         PostAnime[]
+
+  @@map("anime")
+}
+
+model FavoriteAnime {
+  userId    String
+  animeId   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  anime     Anime    @relation(fields: [animeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, animeId])
+  @@map("favorite_anime")
+}
+
+enum WatchStatus {
+  watching
+  completed
+  planned
+  dropped
+}
+
+model WatchlistEntry {
+  userId    String
+  animeId   String
+  status    WatchStatus @default(watching)
+  episode   Int         @default(0)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  anime     Anime       @relation(fields: [animeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, animeId])
+  @@index([userId, status])
+  @@map("watchlist_entry")
+}
+
+// ─── Médias ────────────────────────────────────────────────────────────────
+
+enum MediaKind {
+  avatar
+  banner
+  post
+}
+
+enum MediaStatus {
+  pending
+  ready
+}
+
+model Media {
+  id          String      @id @default(cuid())
+  ownerId     String
+  key         String      @unique
+  kind        MediaKind
+  contentType String
+  size        Int
+  status      MediaStatus @default(pending)
+  postId      String?
+  position    Int         @default(0)
+  createdAt   DateTime    @default(now())
+  owner       User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  post        Post?       @relation(fields: [postId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId, status])
+  @@index([postId])
+  @@map("media")
+}
+
+// ─── Publications ──────────────────────────────────────────────────────────
+
+enum Visibility {
+  public
+  nakama
+  guild
+}
+
+enum ReactionKind {
+  sugoi
+  kawaii
+  nani
+}
+
+model Post {
+  id             String        @id @default(cuid())
+  authorId       String
+  text           String
+  visibility     Visibility    @default(public)
+  guildId        String?
+  spoilerAnimeId String?
+  spoilerEpisode Int?
+  /// Partie masquée tant que le lecteur n'a pas atteint l'épisode.
+  spoilerText    String?
+  sugoiCount     Int           @default(0)
+  kawaiiCount    Int           @default(0)
+  naniCount      Int           @default(0)
+  commentCount   Int           @default(0)
+  hiddenAt       DateTime?
+  deletedAt      DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  author         User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  guild          Guild?        @relation(fields: [guildId], references: [id], onDelete: SetNull)
+  media          Media[]
+  animes         PostAnime[]
+  hashtags       PostHashtag[]
+  comments       Comment[]
+  reactions      Reaction[]
+
+  @@index([authorId, createdAt])
+  @@index([createdAt])
+  @@index([guildId, createdAt])
+  @@map("post")
+}
+
+model PostAnime {
+  postId  String
+  animeId String
+  post    Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  anime   Anime  @relation(fields: [animeId], references: [id], onDelete: Cascade)
+
+  @@id([postId, animeId])
+  @@index([animeId])
+  @@map("post_anime")
+}
+
+model Hashtag {
+  id      String        @id @default(cuid())
+  /// Forme normalisée (minuscules, sans accents) pour la recherche.
+  tag     String        @unique
+  display String
+  posts   PostHashtag[]
+
+  @@map("hashtag")
+}
+
+model PostHashtag {
+  postId    String
+  hashtagId String
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  hashtag   Hashtag  @relation(fields: [hashtagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, hashtagId])
+  @@index([hashtagId, createdAt])
+  @@index([createdAt])
+  @@map("post_hashtag")
+}
+
+model Comment {
+  id         String            @id @default(cuid())
+  postId     String
+  authorId   String
+  parentId   String?
+  text       String
+  sugoiCount Int               @default(0)
+  hiddenAt   DateTime?
+  deletedAt  DateTime?
+  createdAt  DateTime          @default(now())
+  post       Post              @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author     User              @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent     Comment?          @relation("replies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies    Comment[]         @relation("replies")
+  reactions  CommentReaction[]
+
+  @@index([postId, createdAt])
+  @@index([parentId])
+  @@map("comment")
+}
+
+model Reaction {
+  userId    String
+  postId    String
+  kind      ReactionKind
+  createdAt DateTime     @default(now())
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post         @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId, kind])
+  @@index([postId])
+  @@map("reaction")
+}
+
+model CommentReaction {
+  userId    String
+  commentId String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comment   Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, commentId])
+  @@map("comment_reaction")
+}
+
+// ─── Guilds ────────────────────────────────────────────────────────────────
+
+enum GuildRole {
+  membre
+  veteran
+  officier
+  chef
+}
+
+model Guild {
+  id             String             @id @default(cuid())
+  slug           String             @unique
+  name           String             @unique
+  description    String?
+  genre          String?
+  emblemColor    String             @default("#c2416a")
+  ownerId        String
+  isOpen         Boolean            @default(true)
+  memberCount    Int                @default(0)
+  seasonPoints   Int                @default(0)
+  rank           Int?
+  conversationId String?            @unique
+  createdAt      DateTime           @default(now())
+  owner          User               @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  members        GuildMember[]
+  requests       GuildJoinRequest[]
+  posts          Post[]
+  conversation   Conversation?      @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  @@index([seasonPoints])
+  @@map("guild")
+}
+
+model GuildMember {
+  /// Un membre n'appartient qu'à une seule guild.
+  userId       String    @id
+  guildId      String
+  role         GuildRole @default(membre)
+  seasonPoints Int       @default(0)
+  joinedAt     DateTime  @default(now())
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  guild        Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@index([guildId, role])
+  @@map("guild_member")
+}
+
+model GuildJoinRequest {
+  guildId   String
+  userId    String
+  createdAt DateTime @default(now())
+  guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([guildId, userId])
+  @@map("guild_join_request")
+}
+
+// ─── Gamification ──────────────────────────────────────────────────────────
+
+enum ChallengeMetric {
+  post_created
+  review_published
+  comment_created
+  episode_watched
+  watch_party_joined
+  quiz_won
+  kohai_sponsored
+}
+
+model Season {
+  id          String      @id @default(cuid())
+  slug        String      @unique
+  name        String
+  hashtag     String
+  startsAt    DateTime
+  endsAt      DateTime
+  finalReward String
+  challenges  Challenge[]
+
+  @@map("season")
+}
+
+model Challenge {
+  id          String              @id @default(cuid())
+  seasonId    String
+  label       String
+  icon        String
+  metric      ChallengeMetric
+  target      Int
+  rewardExp   Int                 @default(0)
+  rewardCoins Int                 @default(0)
+  rewardLabel String?
+  position    Int                 @default(0)
+  season      Season              @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  progress    ChallengeProgress[]
+
+  @@index([seasonId])
+  @@map("challenge")
+}
+
+model ChallengeProgress {
+  userId      String
+  challengeId String
+  progress    Int       @default(0)
+  completedAt DateTime?
+  claimedAt   DateTime?
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenge   Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, challengeId])
+  @@map("challenge_progress")
+}
+
+/// Journal de l'EXP gagnée : sert aux plafonds journaliers et à l'historique.
+model ExpEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  amount    Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, action, createdAt])
+  @@map("exp_event")
+}
+
+// ─── Messagerie ────────────────────────────────────────────────────────────
+
+enum ConversationType {
+  direct
+  guild
+}
+
+model Conversation {
+  id            String               @id @default(cuid())
+  type          ConversationType
+  /// Pour une conversation à deux : les deux ids triés, pour ne jamais la créer deux fois.
+  directKey     String?              @unique
+  lastMessageAt DateTime?
+  createdAt     DateTime             @default(now())
+  members       ConversationMember[]
+  messages      Message[]
+  guild         Guild?
+
+  @@index([lastMessageAt])
+  @@map("conversation")
+}
+
+model ConversationMember {
+  conversationId String
+  userId         String
+  lastReadAt     DateTime?
+  joinedAt       DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@index([userId])
+  @@map("conversation_member")
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  senderId       String
+  text           String
+  sharedPostId   String?
+  hiddenAt       DateTime?
+  deletedAt      DateTime?
+  createdAt      DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("message")
+}
+
+// ─── Notifications ─────────────────────────────────────────────────────────
+
+enum NotificationType {
+  reaction
+  comment
+  reply
+  follow
+  follow_request
+  follow_accepted
+  message
+  level_up
+  challenge_completed
+  guild_join
+  guild_request
+  mentorship_request
+  mentorship_accepted
+  warning
+  suspension
+  report_resolved
+  system
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  actorId   String?
+  type      NotificationType
+  data      Json             @default("{}")
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+  user      User             @relation("recipient", fields: [userId], references: [id], onDelete: Cascade)
+  actor     User?            @relation("actor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@map("notification")
+}
+
+enum PushKind {
+  expo
+  web
+}
+
+model PushToken {
+  id           String   @id @default(cuid())
+  userId       String
+  kind         PushKind
+  /// Jeton Expo, ou adresse (endpoint) de l'abonnement Web Push.
+  token        String   @unique
+  subscription Json?
+  createdAt    DateTime @default(now())
+  lastUsedAt   DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_token")
+}
+
+// ─── Modération ────────────────────────────────────────────────────────────
+
+enum ReportTarget {
+  post
+  comment
+  user
+  message
+}
+
+enum ReportReason {
+  spoiler
+  spam
+  harcelement
+  choquant
+  faux
+  autre
+}
+
+enum ReportStatus {
+  open
+  resolved
+  dismissed
+}
+
+model Report {
+  id           String       @id @default(cuid())
+  reporterId   String
+  targetType   ReportTarget
+  targetId     String
+  targetUserId String?
+  reason       ReportReason
+  details      String?
+  status       ReportStatus @default(open)
+  resolvedById String?
+  resolution   String?
+  createdAt    DateTime     @default(now())
+  resolvedAt   DateTime?
+  reporter     User         @relation("reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  resolvedBy   User?        @relation("resolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@unique([reporterId, targetType, targetId])
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+  @@map("report")
+}
+
+model Warning {
+  id          String   @id @default(cuid())
+  userId      String
+  moderatorId String?
+  reason      String
+  reportId    String?
+  createdAt   DateTime @default(now())
+  user        User     @relation("warned", fields: [userId], references: [id], onDelete: Cascade)
+  moderator   User?    @relation("issuer", fields: [moderatorId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@map("warning")
+}
+
+model ModerationLog {
+  id          String   @id @default(cuid())
+  moderatorId String?
+  action      String
+  targetType  String
+  targetId    String
+  details     Json?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("moderation_log")
+}

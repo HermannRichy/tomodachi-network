@@ -1,0 +1,10 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Valeurs factices des tests et des modèles de configuration"
+paths = [
+  '''apps/backend/test/support/env\.ts''',
+  '''(^|/)\.env\.example$''',
+  '''pnpm-lock\.yaml''',
+]

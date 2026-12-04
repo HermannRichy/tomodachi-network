@@ -1,0 +1,15 @@
+# Caddy : certificat HTTPS automatique et relais vers l'API (WebSockets compris).
+{
+	email {$ACME_EMAIL}
+}
+
+{$API_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	reverse_proxy api:3000 {
+		header_up X-Forwarded-Proto {scheme}
+	}
+}

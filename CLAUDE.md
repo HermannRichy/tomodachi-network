@@ -10,16 +10,18 @@ pnpm workspaces + Turborepo. Node 22, pnpm 10.
 | --- | --- |
 | `apps/mobile` | Expo SDK 57, Expo Router, NativeWind 4 (Tailwind 3), React Native 0.86 |
 | `apps/web` | Next.js 16 (App Router), Tailwind CSS 4 |
-| `apps/backend` | NestJS 12 (ESM), bientôt Prisma + PostgreSQL + Better Auth |
+| `apps/backend` | API NestJS 12 (ESM), Prisma 7 + PostgreSQL, Redis, Better Auth, socket.io. Voir `apps/backend/README.md` |
 | `packages/design-tokens` | Source de vérité du design system : `tokens.json` → CSS web, preset NativeWind, constantes TS |
 | `packages/types` | Schémas Zod et types partagés entre API, web et mobile |
 | `packages/fixtures` | Données d'exemple des maquettes, affichées par le web et le mobile en attendant l'API |
 | `packages/config` | `tsconfig.base.json` partagé |
-| `infra/docker` | `docker-compose.yml` (PostgreSQL 17, Redis 7) |
+| `infra/docker` | `docker-compose.yml` de développement (PostgreSQL 17, Redis 7) |
+| `infra/prod` | Production sur la VM Oracle : compose (API, PostgreSQL, Redis, Caddy), `.env.example`, sauvegardes, guide `README.md` |
+| `infra/k6` | Test de charge |
 | `docs/maquettes` | Les 40 écrans de référence (spécification visuelle) |
 | `docs/design-system` | Brand book et composants du design system |
 
-Répartition du travail : Hermann code le backend sur son PC ; les interfaces web et mobile sont développées depuis Claude. Toujours `git pull` avant de commencer.
+Répartition du travail : le code (API, web, mobile) est développé depuis Claude ; Hermann s'occupe du déploiement et des configurations. Toujours `git pull` avant de commencer.
 
 ## Commandes
 
@@ -30,9 +32,21 @@ pnpm dev:mobile     # Expo
 pnpm dev:backend    # NestJS (pnpm db:up avant pour PostgreSQL et Redis)
 pnpm tokens         # régénère les fichiers du design system après modification de tokens.json
 pnpm typecheck && pnpm lint && pnpm build
+pnpm test           # tests unitaires
+pnpm test:e2e       # tests de bout en bout de l'API (PostgreSQL tomodachi_test + Redis)
+pnpm seed           # données de démo (après build de l'API)
 ```
 
 Dans `apps/mobile`, ajouter une dépendance avec `npx expo install <paquet>` pour garder des versions compatibles avec le SDK.
+
+## API (V1 terminée)
+
+- Routes sous `/api`, Better Auth sous `/api/auth`, Swagger sur `/api/docs`, socket.io sur `/api/socket.io`. Liste complète et événements temps réel : `apps/backend/README.md`.
+- Variables d'environnement : `apps/backend/src/config/env.ts` (vérifiées au démarrage) ; production : `infra/prod/.env.example`.
+- Prisma 7 : client généré dans `src/generated/prisma` (ignoré par Git, recréé au `pnpm install`), URL dans `prisma.config.ts`, adaptateur `@prisma/adapter-pg`. Nouvelle migration : `pnpm --filter @tomodachi/backend db:migrate --name …`.
+- Validation : schémas Zod de `packages/types` (`src/api.ts`) avec `ZodPipe`. Dans un contrôleur, typer les paramètres avec `z.infer<typeof Schema>` (pas le nom du schéma seul, sinon Swagger plante sous SWC).
+- Règles métier : niveaux 50·n·(n−1) EXP, barème et plafonds dans `gamification/exp.service.ts`, guild dès le niveau 10 pour 500 pièces, senpai niveau 10+ avec 3 kohai max, masquage automatique au 3e signalement, suspension de 7 jours au 3e avertissement.
+- CI : `.github/workflows/ci.yml` (types, lint, build, tests unitaires, e2e, gitleaks) puis `deploy-api.yml` (image arm64 sur ghcr.io, mise à jour de la VM par SSH si les secrets existent).
 
 ## Stack backend retenue
 

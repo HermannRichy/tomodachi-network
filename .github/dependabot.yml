@@ -1,0 +1,20 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups:
+      nestjs: { patterns: ['@nestjs/*'] }
+      prisma: { patterns: ['prisma', '@prisma/*'] }
+      better-auth: { patterns: ['better-auth', '@better-auth/*', '@thallesp/*'] }
+    ignore:
+      # Le mobile suit les versions imposées par le SDK Expo.
+      - dependency-name: 'react-native'
+      - dependency-name: 'expo*'
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directory: /apps/backend
+    schedule: { interval: weekly }
