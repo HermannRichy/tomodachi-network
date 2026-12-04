@@ -14,7 +14,13 @@ updates:
       - dependency-name: 'expo*'
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ['*'] }
   - package-ecosystem: docker
     directory: /apps/backend
     schedule: { interval: weekly }
+    ignore:
+      # Rester sur Node 22 (LTS), comme .nvmrc.
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
