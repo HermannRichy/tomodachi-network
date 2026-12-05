@@ -25,3 +25,19 @@ export const CLASS_LABEL: Record<string, string> = {
   guerrier: 'Guerrier',
   barde: 'Barde',
 };
+
+/** Rareté de la carte de joueur holographique, selon le niveau. */
+export function cardRarity(level: number): 'recrue' | 'commune' | 'rare' | 'epique' | 'legendaire' {
+  if (level < 5) return 'recrue';
+  if (level < 10) return 'commune';
+  if (level < 20) return 'rare';
+  if (level < 30) return 'epique';
+  return 'legendaire';
+}
+
+/** Numéro de carte stable à 4 chiffres, dérivé de l'identifiant. */
+export function cardNumber(id: string): string {
+  let h = 0;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 10000;
+  return String(h).padStart(4, '0');
+}

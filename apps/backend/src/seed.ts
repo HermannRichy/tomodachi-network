@@ -181,6 +181,33 @@ async function main() {
     }
   }
 
+  // V1.1 : un versus et une watch party de guild.
+  if (!(await prisma.versus.count())) {
+    const post = await prisma.post.create({
+      data: {
+        authorId: ids.kenji!,
+        text: 'Qui gagne en duel ? Argumentez en commentaire. #Versus',
+        versus: { create: { leftLabel: 'Kaito', leftSub: 'Lames du crépuscule', rightLabel: 'Rin', rightSub: 'Esprits de Kyoto', leftVotes: 0, rightVotes: 0, endsAt: new Date(Date.now() + 2 * 86_400_000) } },
+      },
+    });
+    const voters = Object.values(ids).filter((id) => id !== ids.kenji);
+    for (const [i, userId] of voters.entries()) {
+      await prisma.versusVote.create({ data: { userId, postId: post.id, side: i % 3 === 2 ? 'right' : 'left' } });
+    }
+    const left = voters.filter((_, i) => i % 3 !== 2).length;
+    await prisma.versus.update({ where: { postId: post.id }, data: { leftVotes: left, rightVotes: voters.length - left } });
+  }
+  if (!(await prisma.watchParty.count())) {
+    const sakura = await prisma.guild.findUniqueOrThrow({ where: { slug: 'sakura-ronin' } });
+    const tonight = new Date(); tonight.setHours(21, 0, 0, 0);
+    await prisma.watchParty.create({
+      data: {
+        hostId: ids.kenji!, guildId: sakura.id, animeId: 'demo-lames-du-crepuscule', episode: 9, title: 'Lames du crépuscule · ép. 9', startsAt: tonight,
+        members: { create: ['kenji', 'aiko_art', 'sora', 'ren_sensei'].map((u) => ({ userId: ids[u]! })) },
+      },
+    });
+  }
+
   console.log(`Données de démo prêtes. Comptes : ${MEMBERS.map((m) => m.username).join(', ')} (mot de passe : SEED_PASSWORD).`);
   console.log(`Administrateur : ${ADMIN_EMAIL}`);
   await app.close();

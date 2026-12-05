@@ -110,10 +110,15 @@ export const SetGuildRoleInput = z.object({ role: GuildRole });
 // Messagerie
 
 export const OpenDirectInput = z.object({ userId: z.string().min(1) });
-export const SendMessageInput = z.object({
-  text: z.string().trim().min(1).max(2000),
-  sharedPostId: z.string().optional(),
-});
+export const KamiMood = z.enum(['base', 'joie', 'clin', 'question', 'surpris', 'agace', 'dodo']);
+export const SendMessageInput = z
+  .object({
+    text: z.string().trim().max(2000).default(''),
+    sharedPostId: z.string().optional(),
+    /** Sticker Kami-sama (humeur) à la place du texte. */
+    sticker: KamiMood.optional(),
+  })
+  .refine((m) => m.text.length > 0 || m.sticker, { message: 'Écris un message ou choisis un sticker.', path: ['text'] });
 export type SendMessageInput = z.infer<typeof SendMessageInput>;
 
 // Notifications
@@ -158,3 +163,35 @@ export const SetRoleInput = z.object({ role: z.enum(['user', 'moderator', 'admin
 // Parrainage
 
 export const MentorshipRequestInput = z.object({ kohaiId: z.string().min(1) });
+
+// V1.1 : versus, réactions horodatées, watch parties, spoilers
+
+export const VersusVoteInput = z.object({ side: z.enum(['left', 'right']) });
+export type VersusVoteInput = z.infer<typeof VersusVoteInput>;
+
+export const EpisodeMomentInput = z.object({
+  atSeconds: z.number().int().min(0).max(4 * 3600),
+  kind: ReactionKind.default('sugoi'),
+});
+export type EpisodeMomentInput = z.infer<typeof EpisodeMomentInput>;
+
+export const CreateWatchPartyInput = z.object({
+  animeId: z.string().min(1),
+  episode: z.number().int().min(1).max(5000),
+  startsAt: z.iso.datetime(),
+  title: z.string().trim().max(80).optional(),
+  /** Réservée à ma guild. */
+  guild: z.boolean().default(false),
+});
+export type CreateWatchPartyInput = z.infer<typeof CreateWatchPartyInput>;
+
+export const WatchPartyStateInput = z.object({
+  action: z.enum(['start', 'pause', 'resume', 'seek', 'end']),
+  position: z.number().int().min(0).max(4 * 3600).optional(),
+});
+export type WatchPartyStateInput = z.infer<typeof WatchPartyStateInput>;
+
+export const DanmakuInput = z.object({ text: z.string().trim().min(1).max(80), atSeconds: z.number().int().min(0).max(4 * 3600) });
+export type DanmakuInput = z.infer<typeof DanmakuInput>;
+
+export const SpoilerCheckInput = z.object({ text: z.string().max(2000) });

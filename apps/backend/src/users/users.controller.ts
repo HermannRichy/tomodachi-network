@@ -60,6 +60,11 @@ export class UsersController {
     return this.users.suggestions(s.user.id);
   }
 
+  @Get('users/radar')
+  radar(@Session() s: AppSession) {
+    return this.users.radar(s.user.id);
+  }
+
   @Get('users/:username')
   profile(@Session() s: AppSession, @Param('username') username: string) {
     return this.users.profile(username, s.user.id, isStaff(s));

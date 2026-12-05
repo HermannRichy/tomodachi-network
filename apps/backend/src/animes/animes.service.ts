@@ -184,6 +184,25 @@ export class AnimesService {
     return rows.map((r) => toAnime(r.anime));
   }
 
+  /** Réaction horodatée : un instant précis d'un épisode. */
+  async addMoment(userId: string, animeId: string, episode: number, atSeconds: number, kind: 'sugoi' | 'kawaii' | 'nani' | 'bof') {
+    await this.ensure([animeId]);
+    const count = await this.prisma.episodeMoment.count({ where: { userId, animeId, episode } });
+    if (count >= 60) throw new BadRequestException('Tu as déjà beaucoup réagi à cet épisode.');
+    await this.prisma.episodeMoment.create({ data: { userId, animeId, episode, atSeconds, kind } });
+    return this.heat(animeId, episode);
+  }
+
+  /** Carte de chaleur d'un épisode : réactions regroupées en 24 tranches (épisode de 24 minutes par défaut). */
+  async heat(animeId: string, episode: number, duration = 24 * 60, slots = 24) {
+    const rows = await this.prisma.episodeMoment.findMany({ where: { animeId, episode }, select: { atSeconds: true } });
+    const buckets = Array.from({ length: slots }, () => 0);
+    for (const r of rows) buckets[Math.min(slots - 1, Math.floor((r.atSeconds / duration) * slots))]!++;
+    const max = Math.max(...buckets);
+    const peak = max > 0 ? buckets.indexOf(max) : -1;
+    return { animeId, episode, duration, buckets, peakAt: peak >= 0 ? Math.round(((peak + 0.5) / slots) * duration) : null, total: rows.length };
+  }
+
   /** Affinité entre deux membres : animes en commun (favoris et liste) sur l'ensemble (indice de Jaccard). */
   async affinity(a: string, b: string) {
     const ids = async (userId: string) => {

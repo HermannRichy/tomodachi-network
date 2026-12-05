@@ -37,6 +37,10 @@ export function describe(type: NotificationType, actor: string | null, data: Dat
       return { title: 'Avertissement de Kami-sama', body: String(data.reason ?? 'Respecte les règles de la communauté.') };
     case 'suspension':
       return { title: 'Compte suspendu', body: `Suspension jusqu’au ${String(data.until ?? '')}.` };
+    case 'badge_earned':
+      return { title: 'Nouveau badge', body: `Tu as obtenu le badge « ${String(data.name ?? '')} ».` };
+    case 'watch_party':
+      return { title: 'Watch party', body: `${who} lance une watch party : ${String(data.title ?? '')}.` };
     case 'report_resolved':
       return { title: 'Signalement traité', body: 'Kami-sama a traité ton signalement. Merci !' };
     default:

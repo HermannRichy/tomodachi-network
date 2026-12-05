@@ -16,6 +16,8 @@ export const EXP_RULES = {
   episode_watched: { amount: 5, daily: 30 },
   guild_joined: { amount: 20, once: true },
   kohai_sponsored: { amount: 100, daily: 3 },
+  omikuji: { amount: 30, daily: 1 },
+  watch_party: { amount: 15, daily: 2 },
   challenge: { amount: 0 },
 } as const satisfies Record<string, { amount: number; daily?: number; once?: boolean }>;
 

@@ -7,6 +7,9 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from '@thallesp/nestjs-better-auth';
 import { LoggerModule } from 'nestjs-pino';
 import { AnimesModule } from './animes/animes.module.js';
+import { BadgesModule } from './badges/badges.module.js';
+import { OmikujiModule } from './omikuji/omikuji.module.js';
+import { WatchPartiesModule } from './watch-parties/watch-parties.module.js';
 import { createAuth } from './auth/auth.js';
 import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
 import { AppThrottlerGuard } from './common/throttler.guard.js';
@@ -75,6 +78,9 @@ const jobs: DynamicModule[] = env.JOBS_ENABLED
     MessagingModule,
     MentorshipModule,
     ModerationModule,
+    BadgesModule,
+    OmikujiModule,
+    WatchPartiesModule,
     HealthModule,
     ...jobs,
   ],

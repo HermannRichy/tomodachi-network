@@ -19,7 +19,7 @@ import { toUserCard, userCardSelect } from '../users/mappers.js';
 import { PostMapper, postInclude } from './post.mapper.js';
 import { ViewerService, type ViewerContext } from './viewer.js';
 
-const COUNTER = { sugoi: 'sugoiCount', kawaii: 'kawaiiCount', nani: 'naniCount' } as const;
+const COUNTER = { sugoi: 'sugoiCount', kawaii: 'kawaiiCount', nani: 'naniCount', bof: 'bofCount' } as const;
 const excerpt = (t: string) => (t.length > 80 ? `${t.slice(0, 77)}…` : t);
 
 /** Publications, commentaires et réactions Sugoi / Kawaii / Nani. */
@@ -46,6 +46,11 @@ export class PostsService {
   async create(userId: string, input: CreatePostInput) {
     const v = await this.viewer.context(userId);
     if (input.visibility === 'guild' && !v.guildId) throw new BadRequestException('Rejoins une guild pour publier dans sa guild.');
+    const versusMedia = [input.versus?.left.mediaId, input.versus?.right.mediaId].filter((x): x is string => !!x);
+    const vMedia = versusMedia.length
+      ? await this.prisma.media.findMany({ where: { id: { in: versusMedia }, ownerId: userId, status: 'ready' } })
+      : [];
+    if (vMedia.length !== versusMedia.length) throw new BadRequestException('Une image du versus est introuvable.');
     const media = input.mediaIds.length
       ? await this.prisma.media.findMany({ where: { id: { in: input.mediaIds }, ownerId: userId, status: 'ready', kind: 'post', postId: null } })
       : [];
@@ -66,6 +71,20 @@ export class PostsService {
           spoilerAnimeId: input.spoiler?.animeId ?? null,
           spoilerEpisode: input.spoiler?.episode ?? null,
           spoilerText: input.spoiler?.text ?? null,
+          layout: input.layout,
+          versus: input.versus
+            ? {
+                create: {
+                  leftLabel: input.versus.left.label,
+                  leftSub: input.versus.left.sub ?? null,
+                  leftMedia: vMedia.find((m) => m.id === input.versus!.left.mediaId)?.key ?? null,
+                  rightLabel: input.versus.right.label,
+                  rightSub: input.versus.right.sub ?? null,
+                  rightMedia: vMedia.find((m) => m.id === input.versus!.right.mediaId)?.key ?? null,
+                  endsAt: new Date(Date.now() + input.versus.hours * 3_600_000),
+                },
+              }
+            : undefined,
           animes: { create: animeIds.map((animeId) => ({ animeId })) },
           hashtags: { create: hashtags.map((h) => ({ hashtagId: h.id })) },
         },
@@ -133,13 +152,34 @@ export class PostsService {
       this.events.emit(Events.ReactionAdded, { postId, userId, postAuthorId: post.authorId, kind } satisfies ReactionAddedEvent);
       await this.notifications.notify({ userId: post.authorId, actorId: userId, type: 'reaction', data: { postId, kind } });
     }
-    const fresh = await this.prisma.post.findUniqueOrThrow({ where: { id: postId }, select: { sugoiCount: true, kawaiiCount: true, naniCount: true } });
+    const fresh = await this.prisma.post.findUniqueOrThrow({ where: { id: postId }, select: { sugoiCount: true, kawaiiCount: true, naniCount: true, bofCount: true } });
     const mine = await this.prisma.reaction.findMany({ where: { userId, postId }, select: { kind: true } });
     return {
       added,
-      reactions: { sugoi: fresh.sugoiCount, kawaii: fresh.kawaiiCount, nani: fresh.naniCount },
+      reactions: { sugoi: fresh.sugoiCount, kawaii: fresh.kawaiiCount, nani: fresh.naniCount, bof: fresh.bofCount },
       myReactions: mine.map((m) => m.kind),
     };
+  }
+
+  /** Vote dans un versus : un vote par membre, modifiable tant que le vote est ouvert. */
+  async vote(postId: string, userId: string, side: 'left' | 'right') {
+    const v = await this.viewer.context(userId);
+    const post = await this.findVisible(postId, v);
+    if (!post.versus) throw new BadRequestException('Cette publication n’est pas un versus.');
+    if (post.versus.endsAt.getTime() < Date.now()) throw new BadRequestException('Le vote est terminé.');
+    await this.prisma.$transaction(async (tx) => {
+      const prev = await tx.versusVote.findUnique({ where: { userId_postId: { userId, postId } } });
+      if (prev?.side === side) return;
+      if (prev) {
+        await tx.versusVote.update({ where: { userId_postId: { userId, postId } }, data: { side } });
+        await tx.versus.update({ where: { postId }, data: prev.side === 'left' ? { leftVotes: { decrement: 1 }, rightVotes: { increment: 1 } } : { rightVotes: { decrement: 1 }, leftVotes: { increment: 1 } } });
+      } else {
+        await tx.versusVote.create({ data: { userId, postId, side } });
+        await tx.versus.update({ where: { postId }, data: side === 'left' ? { leftVotes: { increment: 1 } } : { rightVotes: { increment: 1 } } });
+      }
+    });
+    const fresh = await this.prisma.versus.findUniqueOrThrow({ where: { postId } });
+    return this.mapper.versus(fresh, side);
   }
 
   // Commentaires

@@ -2,7 +2,8 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from '@ne
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Session } from '@thallesp/nestjs-better-auth';
-import { CommentsQuery, CreateCommentInput, CreatePostInput, Cursor, FeedQuery, ReactInput } from '@tomodachi/types';
+import { CommentsQuery, CreateCommentInput, CreatePostInput, Cursor, FeedQuery, ReactInput, SpoilerCheckInput, VersusVoteInput } from '@tomodachi/types';
+import { detectSpoilerEpisode } from '../common/text.js';
 import { z } from 'zod';
 import { isStaff, type AppSession } from '../common/session.js';
 import { ApiZodBody, ApiZodQuery, ZodPipe } from '../common/zod.js';
@@ -68,6 +69,21 @@ export class PostsController {
   @ApiZodBody(ReactInput)
   react(@Session() s: AppSession, @Param('id') id: string, @Body(new ZodPipe(ReactInput)) body: z.infer<typeof ReactInput>) {
     return this.posts.react(id, s.user.id, body.kind);
+  }
+
+  @Post('posts/:id/vote')
+  @HttpCode(200)
+  @ApiZodBody(VersusVoteInput)
+  vote(@Session() s: AppSession, @Param('id') id: string, @Body(new ZodPipe(VersusVoteInput)) body: z.infer<typeof VersusVoteInput>) {
+    return this.posts.vote(id, s.user.id, body.side);
+  }
+
+  /** Repère un spoiler pendant la rédaction (« épisode 12 », « ep 12 », « S2E5 »…). */
+  @Post('posts/spoiler-check')
+  @HttpCode(200)
+  @ApiZodBody(SpoilerCheckInput)
+  spoilerCheck(@Body(new ZodPipe(SpoilerCheckInput)) body: z.infer<typeof SpoilerCheckInput>) {
+    return { episode: detectSpoilerEpisode(body.text) };
   }
 
   @Get('posts/:id/comments')

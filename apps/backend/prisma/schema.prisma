@@ -69,6 +69,13 @@ model User {
   kohaiOf           Mentorship?          @relation("kohai")
   mentorRequestsOut MentorshipRequest[]  @relation("requestSenpai")
   mentorRequestsIn  MentorshipRequest[]  @relation("requestKohai")
+  versusVotes       VersusVote[]
+  episodeMoments    EpisodeMoment[]
+  omikuji           OmikujiDraw[]
+  badges            UserBadge[]
+  hostedParties     WatchParty[]
+  partyMemberships  WatchPartyMember[]
+  danmaku           Danmaku[]
 
   @@map("user")
 }
@@ -241,6 +248,8 @@ model Anime {
   favorites     FavoriteAnime[]
   watchlist     WatchlistEntry[]
   posts         PostAnime[]
+  moments       EpisodeMoment[]
+  watchParties  WatchParty[]
 
   @@map("anime")
 }
@@ -322,6 +331,7 @@ enum ReactionKind {
   sugoi
   kawaii
   nani
+  bof
 }
 
 model Post {
@@ -337,6 +347,9 @@ model Post {
   sugoiCount     Int           @default(0)
   kawaiiCount    Int           @default(0)
   naniCount      Int           @default(0)
+  bofCount       Int           @default(0)
+  /// Plusieurs images affichées en planche de manga.
+  layout         PostLayout    @default(grid)
   commentCount   Int           @default(0)
   hiddenAt       DateTime?
   deletedAt      DateTime?
@@ -349,6 +362,8 @@ model Post {
   hashtags       PostHashtag[]
   comments       Comment[]
   reactions      Reaction[]
+  versus         Versus?
+  votes          VersusVote[]
 
   @@index([authorId, createdAt])
   @@index([createdAt])
@@ -462,6 +477,7 @@ model Guild {
   members        GuildMember[]
   requests       GuildJoinRequest[]
   posts          Post[]
+  watchParties   WatchParty[]
   conversation   Conversation?      @relation(fields: [conversationId], references: [id], onDelete: SetNull)
 
   @@index([seasonPoints])
@@ -601,7 +617,10 @@ model Message {
   id             String       @id @default(cuid())
   conversationId String
   senderId       String
+  kind           MessageKind  @default(text)
   text           String
+  /// Humeur de Kami-sama pour un sticker (base, joie, clin…).
+  sticker        String?
   sharedPostId   String?
   hiddenAt       DateTime?
   deletedAt      DateTime?
@@ -632,6 +651,8 @@ enum NotificationType {
   warning
   suspension
   report_resolved
+  badge_earned
+  watch_party
   system
 }
 
@@ -742,4 +763,158 @@ model ModerationLog {
 
   @@index([createdAt])
   @@map("moderation_log")
+}
+
+// ─── V1.1 : signatures de l'app ─────────────────────────────────────────────
+
+enum PostLayout {
+  grid
+  manga
+}
+
+enum MessageKind {
+  text
+  sticker
+}
+
+/// Publication « versus » : deux camps, un vote par membre.
+model Versus {
+  postId     String    @id
+  leftLabel  String
+  leftSub    String?
+  leftMedia  String?
+  rightLabel String
+  rightSub   String?
+  rightMedia String?
+  leftVotes  Int       @default(0)
+  rightVotes Int       @default(0)
+  endsAt     DateTime
+  post       Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@map("versus")
+}
+
+enum VersusSide {
+  left
+  right
+}
+
+model VersusVote {
+  userId    String
+  postId    String
+  side      VersusSide
+  createdAt DateTime   @default(now())
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post       @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId])
+  @@map("versus_vote")
+}
+
+/// Réaction horodatée : un instant précis d'un épisode (carte des moments Sugoi).
+model EpisodeMoment {
+  id        String       @id @default(cuid())
+  userId    String
+  animeId   String
+  episode   Int
+  atSeconds Int
+  kind      ReactionKind @default(sugoi)
+  createdAt DateTime     @default(now())
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  anime     Anime        @relation(fields: [animeId], references: [id], onDelete: Cascade)
+
+  @@index([animeId, episode])
+  @@map("episode_moment")
+}
+
+/// Tirage d'omikuji : un par jour et par membre.
+model OmikujiDraw {
+  userId    String
+  day       String
+  fortune   String
+  animeId   String?
+  claimedAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@map("omikuji_draw")
+}
+
+model Badge {
+  slug        String      @id
+  name        String
+  description String
+  icon        String
+  position    Int         @default(0)
+  owners      UserBadge[]
+
+  @@map("badge")
+}
+
+model UserBadge {
+  userId    String
+  badgeSlug String
+  earnedAt  DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge     Badge    @relation(fields: [badgeSlug], references: [slug], onDelete: Cascade)
+
+  @@id([userId, badgeSlug])
+  @@map("user_badge")
+}
+
+enum WatchPartyStatus {
+  scheduled
+  live
+  paused
+  ended
+}
+
+/// Watch party : minuteur commun synchronisé (chacun regarde sur sa plateforme), danmaku et réactions.
+model WatchParty {
+  id         String             @id @default(cuid())
+  hostId     String
+  guildId    String?
+  animeId    String
+  episode    Int
+  title      String?
+  startsAt   DateTime
+  status     WatchPartyStatus   @default(scheduled)
+  /// Position du minuteur (secondes) au moment de startedAt.
+  position   Int                @default(0)
+  startedAt  DateTime?
+  createdAt  DateTime           @default(now())
+  host       User               @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  guild      Guild?             @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  anime      Anime              @relation(fields: [animeId], references: [id], onDelete: Cascade)
+  members    WatchPartyMember[]
+  danmaku    Danmaku[]
+
+  @@index([guildId, startsAt])
+  @@map("watch_party")
+}
+
+model WatchPartyMember {
+  partyId  String
+  userId   String
+  joinedAt DateTime   @default(now())
+  party    WatchParty @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([partyId, userId])
+  @@map("watch_party_member")
+}
+
+model Danmaku {
+  id        String     @id @default(cuid())
+  partyId   String
+  userId    String
+  text      String
+  atSeconds Int
+  createdAt DateTime   @default(now())
+  party     WatchParty @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([partyId, atSeconds])
+  @@map("danmaku")
 }

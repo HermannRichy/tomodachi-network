@@ -20,6 +20,10 @@ export class RealtimeService {
     this.server.to(userIds.map((id) => `user:${id}`)).emit(event, payload);
   }
 
+  toRoom(room: string, event: string, payload: unknown) {
+    this.server?.to(room).emit(event, payload);
+  }
+
   async connected(userId: string) {
     const key = `presence:${userId}`;
     await this.redis.client.multi().incr(key).expire(key, PRESENCE_TTL).exec();

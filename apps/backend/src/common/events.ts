@@ -11,6 +11,9 @@ export const Events = {
   GuildJoined: 'guild.joined',
   KohaiSponsored: 'kohai.sponsored',
   LevelUp: 'level.up',
+  ChallengeClaimed: 'challenge.claimed',
+  OmikujiClaimed: 'omikuji.claimed',
+  WatchPartyJoined: 'watch-party.joined',
 } as const;
 
 export interface PostCreatedEvent {

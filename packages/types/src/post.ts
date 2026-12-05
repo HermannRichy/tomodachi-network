@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** Réactions thématiques à la place du simple like. */
-export const ReactionKind = z.enum(['sugoi', 'kawaii', 'nani']);
+export const ReactionKind = z.enum(['sugoi', 'kawaii', 'nani', 'bof']);
 export type ReactionKind = z.infer<typeof ReactionKind>;
 
 /** Un spoiler est toujours lié à un anime et à un épisode. `text` est la partie masquée. */
@@ -20,6 +20,17 @@ export const CreatePostInput = z.object({
   hashtags: z.array(z.string().max(40)).max(10).default([]),
   spoiler: Spoiler.nullable().default(null),
   visibility: z.enum(['public', 'nakama', 'guild']).default('public'),
+  /** Plusieurs images : grille classique ou planche de manga. */
+  layout: z.enum(['grid', 'manga']).default('grid'),
+  /** Publication versus : deux camps et une durée de vote. */
+  versus: z
+    .object({
+      left: z.object({ label: z.string().trim().min(1).max(40), sub: z.string().trim().max(60).optional(), mediaId: z.string().optional() }),
+      right: z.object({ label: z.string().trim().min(1).max(40), sub: z.string().trim().max(60).optional(), mediaId: z.string().optional() }),
+      hours: z.number().int().min(1).max(168).default(48),
+    })
+    .nullable()
+    .default(null),
 });
 export type CreatePostInput = z.infer<typeof CreatePostInput>;
 

@@ -95,6 +95,23 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     return this.realtime.online(ids);
   }
 
+  /** Entrer dans le salon d'une watch party (membres seulement) pour recevoir danmaku et synchronisation. */
+  @SubscribeMessage('party:join')
+  async partyJoin(@ConnectedSocket() client: Socket, @MessageBody() body: { partyId?: string }) {
+    const userId = client.data.userId as string | undefined;
+    if (!userId || typeof body?.partyId !== 'string') return { ok: false };
+    const member = await this.prisma.watchPartyMember.findUnique({ where: { partyId_userId: { partyId: body.partyId, userId } } });
+    if (!member) return { ok: false };
+    await client.join(`party:${body.partyId}`);
+    return { ok: true };
+  }
+
+  @SubscribeMessage('party:leave')
+  async partyLeave(@ConnectedSocket() client: Socket, @MessageBody() body: { partyId?: string }) {
+    if (typeof body?.partyId === 'string') await client.leave(`party:${body.partyId}`);
+    return { ok: true };
+  }
+
   @SubscribeMessage('typing')
   async typing(@ConnectedSocket() client: Socket, @MessageBody() body: { conversationId?: string }) {
     const userId = client.data.userId as string | undefined;

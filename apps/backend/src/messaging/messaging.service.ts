@@ -28,7 +28,9 @@ export class MessagingService {
       id: m.id,
       conversationId: m.conversationId,
       sender: toUserCard(m.sender, this.storage),
-      text: removed ? null : m.text,
+      kind: m.kind,
+      text: removed ? null : m.text || null,
+      sticker: removed ? null : m.sticker,
       sharedPostId: removed ? null : m.sharedPostId,
       removed,
       isMine: m.senderId === viewerId,
@@ -138,7 +140,14 @@ export class MessagingService {
     const now = new Date();
     const [message] = await this.prisma.$transaction([
       this.prisma.message.create({
-        data: { conversationId, senderId: userId, text: input.text, sharedPostId: input.sharedPostId ?? null },
+        data: {
+          conversationId,
+          senderId: userId,
+          kind: input.sticker ? 'sticker' : 'text',
+          text: input.text,
+          sticker: input.sticker ?? null,
+          sharedPostId: input.sharedPostId ?? null,
+        },
         include: messageInclude,
       }),
       this.prisma.conversation.update({ where: { id: conversationId }, data: { lastMessageAt: now } }),
@@ -151,7 +160,7 @@ export class MessagingService {
     const sender = message.sender.profile?.displayName ?? message.sender.name;
     const title = c.type === 'guild' ? `${c.guild?.name ?? 'Guild'} · ${sender}` : sender;
     for (const id of others) {
-      await this.notifications.push(id, title, input.text, { type: 'message', conversationId });
+      await this.notifications.push(id, title, input.sticker ? 'a envoyé un sticker Kami-sama' : input.text, { type: 'message', conversationId });
     }
     return this.mapMessage(message, userId);
   }

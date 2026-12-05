@@ -1,7 +1,7 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { OptionalAuth, Session } from '@thallesp/nestjs-better-auth';
-import { AnimeSearchQuery, WatchStatus, WatchlistUpdateInput } from '@tomodachi/types';
+import { AnimeSearchQuery, EpisodeMomentInput, WatchStatus, WatchlistUpdateInput } from '@tomodachi/types';
 import { z } from 'zod';
 import type { AppSession } from '../common/session.js';
 import { ApiZodBody, ApiZodQuery, ZodPipe } from '../common/zod.js';
@@ -31,6 +31,23 @@ export class AnimesController {
   @Get('animes/:id')
   detail(@Session() s: AppSession | null, @Param('id') id: string) {
     return this.animes.detail(id, s?.user.id ?? null);
+  }
+
+  @OptionalAuth()
+  @Get('animes/:id/episodes/:episode/heat')
+  heat(@Param('id') id: string, @Param('episode', ParseIntPipe) episode: number) {
+    return this.animes.heat(id, episode);
+  }
+
+  @Post('animes/:id/episodes/:episode/moments')
+  @ApiZodBody(EpisodeMomentInput)
+  moment(
+    @Session() s: AppSession,
+    @Param('id') id: string,
+    @Param('episode', ParseIntPipe) episode: number,
+    @Body(new ZodPipe(EpisodeMomentInput)) body: z.infer<typeof EpisodeMomentInput>,
+  ) {
+    return this.animes.addMoment(s.user.id, id, episode, body.atSeconds, body.kind);
   }
 
   @Get('me/watchlist')

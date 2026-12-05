@@ -1,4 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { Events } from '../common/events.js';
 import type { ChallengeMetric } from '../generated/prisma/client.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -11,6 +13,7 @@ export class SeasonService {
     private readonly prisma: PrismaService,
     private readonly exp: ExpService,
     private readonly notifications: NotificationsService,
+    private readonly events: EventEmitter2,
   ) {}
 
   current() {
@@ -107,6 +110,7 @@ export class SeasonService {
     if (!claimed.count) throw new BadRequestException('Ce défi n’est pas terminé ou sa récompense est déjà récupérée.');
     if (c.rewardCoins) await this.prisma.profile.update({ where: { userId }, data: { coins: { increment: c.rewardCoins } } });
     const exp = c.rewardExp ? await this.exp.award(userId, 'challenge', { amount: c.rewardExp }) : 0;
+    this.events.emit(Events.ChallengeClaimed, { userId });
     return { exp, coins: c.rewardCoins, label: c.rewardLabel };
   }
 }

@@ -33,3 +33,10 @@ export function slugify(name: string): string {
       .slice(0, 40) || 'guild'
   );
 }
+
+/** Numéro d'épisode mentionné dans un texte (« épisode 12 », « ép. 12 », « ep12 », « S2E5 »), sinon null. */
+export function detectSpoilerEpisode(text: string): number | null {
+  const t = text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+  const m = t.match(/\b(?:episode|ep|eps)\.?\s*(\d{1,4})\b/) ?? t.match(/\bs\d{1,2}\s*e(\d{1,4})\b/);
+  return m ? Number(m[1]) : null;
+}

@@ -3,7 +3,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { OnboardingInput, UpdateMeInput } from '@tomodachi/types';
 import { AnimesService } from '../animes/animes.service.js';
 import { Events } from '../common/events.js';
-import { levelProgress } from '../gamification/levels.js';
+import { cardNumber, cardRarity, levelProgress } from '../gamification/levels.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
@@ -74,6 +74,7 @@ export class UsersService {
       favorites,
       senpai: user.kohaiOf ? toUserCard(user.kohaiOf.senpai, this.storage) : null,
       unreadNotifications: unread,
+      card: { rarity: cardRarity(p?.level ?? 1), number: cardNumber(user.id) },
       createdAt: user.createdAt.toISOString(),
     };
   }
@@ -147,12 +148,13 @@ export class UsersService {
     const relation = await this.social.relation(viewerId, user.id);
     if (relation.blockedYou && !staff) throw new NotFoundException('Ce membre n’existe pas.');
     const canSee = await this.social.canSeeContent(viewerId, user.id, staff);
-    const [stats, favorites, affinity, online, senpai] = await Promise.all([
+    const [stats, favorites, affinity, online, senpai, badges] = await Promise.all([
       this.stats(user.id),
       canSee ? this.animes.favorites(user.id) : [],
       viewerId !== user.id ? this.animes.affinity(viewerId, user.id) : null,
       this.realtime.online([user.id]),
       this.prisma.mentorship.findUnique({ where: { kohaiId: user.id }, select: { senpai: { select: userCardSelect } } }),
+      this.prisma.userBadge.findMany({ where: { userId: user.id }, include: { badge: true }, orderBy: { earnedAt: 'desc' } }),
     ]);
     return {
       ...toUserCard(user, this.storage),
@@ -166,8 +168,42 @@ export class UsersService {
       favorites,
       affinity,
       senpai: senpai ? toUserCard(senpai.senpai, this.storage) : null,
+      card: { rarity: cardRarity(user.profile?.level ?? 1), number: cardNumber(user.id) },
+      badges: badges.map((b) => ({ slug: b.badge.slug, name: b.badge.name, description: b.badge.description, icon: b.badge.icon, earnedAt: b.earnedAt.toISOString() })),
       createdAt: user.createdAt.toISOString(),
     };
+  }
+
+  /** Radar nakama : membres qui partagent des animes avec moi, classés par affinité. */
+  async radar(viewerId: string, limit = 12) {
+    const [blocked, mine] = await Promise.all([
+      this.social.blockedIds(viewerId),
+      this.prisma.favoriteAnime.findMany({ where: { userId: viewerId }, select: { animeId: true } }),
+    ]);
+    const watch = await this.prisma.watchlistEntry.findMany({ where: { userId: viewerId, status: { not: 'dropped' } }, select: { animeId: true } });
+    const myIds = [...new Set([...mine, ...watch].map((r) => r.animeId))];
+    if (!myIds.length) return [];
+    const rows = await this.prisma.user.findMany({
+      where: {
+        id: { notIn: [viewerId, ...blocked] },
+        banned: { not: true },
+        username: { not: null },
+        OR: [{ favoriteAnimes: { some: { animeId: { in: myIds } } } }, { watchlist: { some: { animeId: { in: myIds } } } }],
+      },
+      select: { ...userCardSelect, favoriteAnimes: { select: { animeId: true, anime: { select: { title: true } } } }, watchlist: { select: { animeId: true } } },
+      take: 60,
+    });
+    const online = await this.realtime.online(rows.map((r) => r.id));
+    return rows
+      .map((u) => {
+        const theirs = new Set([...u.favoriteAnimes, ...u.watchlist].map((r) => r.animeId));
+        const common = myIds.filter((id) => theirs.has(id));
+        const union = new Set([...myIds, ...theirs]).size;
+        const top = u.favoriteAnimes.find((f) => myIds.includes(f.animeId))?.anime.title ?? null;
+        return { user: { ...toUserCard(u, this.storage), online: online[u.id] ?? false }, affinity: union ? Math.round((common.length / union) * 100) : 0, common: common.length, topAnime: top };
+      })
+      .sort((a, b) => b.affinity - a.affinity)
+      .slice(0, limit);
   }
 
   async search(q: string, viewerId: string) {
