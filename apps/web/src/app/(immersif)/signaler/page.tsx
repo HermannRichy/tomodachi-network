@@ -81,7 +81,7 @@ export default function Signaler() {
             </>
           ) : (
             <div role="status" className="flex flex-col items-center gap-2.5 py-3 text-center">
-              <Kami size={110} alt="Kami-sama" />
+              <Kami size={110} mood="question" alt="Kami-sama" />
               <h2 className="text-title-2">Merci, nakama</h2>
               <p className="text-body-sm text-ink-muted">
                 Kami-sama examine ce contenu. Tu seras prévenu de la décision.

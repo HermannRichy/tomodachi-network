@@ -25,7 +25,7 @@ export default function Niveau() {
               <Icon name="sparkle" size={20} />
             </div>
             <span className="animate-pop">
-              <Kami size={170} alt="Kami-sama te félicite" />
+              <Kami size={170} mood="joie" alt="Kami-sama te félicite" />
             </span>
             <p className="text-label tracking-[0.08em] opacity-85">NIVEAU SUPÉRIEUR</p>
             <h1 className="animate-pop text-hero [animation-delay:250ms]">{l.level}</h1>

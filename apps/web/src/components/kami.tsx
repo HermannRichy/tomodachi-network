@@ -1,77 +1,36 @@
-// Kami-sama en SVG, découpé en calques animés (rebond, clignement, auréole qui flotte).
-import { kamiArt, kamiHaloStrokes, kamiViewBox, type KamiShape } from '@tomodachi/design-tokens';
+// Kami-sama en calques : ombre fixe, corps qui rebondit, clignement, auréole qui flotte.
+/* eslint-disable @next/next/no-img-element -- couches superposées et animées, déjà optimisées en WebP */
+import { kamiLayers, kamiMoodLabel, type KamiMood } from '@tomodachi/design-tokens';
 
-function Shape({ s, i }: { s: KamiShape; i: number }) {
-  const opacity = 'opacity' in s ? s.opacity : undefined;
-  if (s.kind === 'path') return <path key={i} d={s.d} fill={s.fill} opacity={opacity} />;
-  if (s.kind === 'circle') return <circle key={i} cx={s.cx} cy={s.cy} r={s.r} fill={s.fill} />;
-  return (
-    <ellipse
-      key={i}
-      cx={s.cx}
-      cy={s.cy}
-      rx={s.rx}
-      ry={s.ry}
-      fill={s.fill}
-      opacity={opacity}
-      transform={s.rotate ? `rotate(${s.rotate} ${s.cx} ${s.cy})` : undefined}
-    />
-  );
-}
-
-export function KamiSvg({
+export function KamiImage({
   size,
+  mood = 'base',
   alt = '',
   animated = true,
   className,
 }: {
   size: number;
+  mood?: KamiMood;
   alt?: string;
   animated?: boolean;
   className?: string;
 }) {
-  const v = kamiViewBox;
+  const l = kamiLayers(mood);
+  const layer = 'absolute inset-0 h-full w-full select-none';
   return (
-    <svg
-      viewBox={`${v.x} ${v.y} ${v.width} ${v.height}`}
-      width={size}
-      height={Math.round((size * v.height) / v.width)}
+    <span
       role={alt ? 'img' : undefined}
-      aria-label={alt || undefined}
+      aria-label={alt ? alt || kamiMoodLabel[mood] : undefined}
       aria-hidden={alt ? undefined : true}
-      className={[animated ? '' : 'kami-still', 'shrink-0 overflow-visible', className]
-        .filter(Boolean)
-        .join(' ')}
+      className={['relative inline-block shrink-0', animated ? '' : 'kami-still', className].filter(Boolean).join(' ')}
+      style={{ width: size, height: size }}
     >
-      {kamiArt.shadow.map((s, i) => (
-        <Shape key={i} s={s} i={i} />
-      ))}
-      <g className="kami-body">
-        {kamiArt.body.map((s, i) => (
-          <Shape key={i} s={s} i={i} />
-        ))}
-        <g className="kami-eyes">
-          {kamiArt.eyes.map((s, i) => (
-            <Shape key={i} s={s} i={i} />
-          ))}
-        </g>
-      </g>
-      <g className="kami-halo">
-        {kamiArt.halo.map((s, i) =>
-          s.kind === 'ellipse' ? (
-            <ellipse
-              key={i}
-              cx={s.cx}
-              cy={s.cy}
-              rx={s.rx}
-              ry={s.ry}
-              fill="none"
-              stroke={kamiHaloStrokes[i]!.stroke}
-              strokeWidth={kamiHaloStrokes[i]!.width}
-            />
-          ) : null,
-        )}
-      </g>
-    </svg>
+      <img src={`/kami/${l.shadow}`} alt="" draggable={false} className={layer} />
+      <span className={`${layer} kami-body`}>
+        <img src={`/kami/${l.body}`} alt="" draggable={false} className={layer} />
+        {l.blink ? <img src={`/kami/${l.blink}`} alt="" draggable={false} className={`${layer} kami-blink`} /> : null}
+      </span>
+      <img src={`/kami/${l.halo}`} alt="" draggable={false} className={`${layer} kami-halo`} />
+    </span>
   );
 }

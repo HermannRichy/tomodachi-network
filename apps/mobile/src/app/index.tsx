@@ -1,14 +1,12 @@
 import { Link } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { StatusBarOn } from '@/components/status';
 import { Kami, T } from '@/components/ui';
 
-// Splash : Kami-sama sur fond indigo, toucher pour commencer.
+// Splash : Kami-sama animé (rebond, clignement, auréole qui flotte) sur fond clair, toucher pour commencer.
 export default function Splash() {
   return (
-    <SafeAreaView className="flex-1 bg-primary">
-      <StatusBarOn surface="brand" />
+    <SafeAreaView className="flex-1 bg-background">
       <Link href="/bienvenue" asChild>
         <Pressable
           accessibilityRole="button"
@@ -16,22 +14,22 @@ export default function Splash() {
           className="flex-1"
         >
           <View className="flex-1 items-center justify-center gap-4 px-8">
-            <Kami size={200} label="Kami-sama, la mascotte de Tomodachi" />
-            <T variant="display" className="text-on-primary">
+            <Kami size={220} label="Kami-sama, la mascotte de Tomodachi" />
+            <T variant="display" className="text-ink">
               Tomodachi
             </T>
-            <T variant="title-3" className="text-on-primary opacity-90">
+            <T variant="title-3" className="text-ink-muted">
               友達 · le réseau des otakus
             </T>
             <View className="mt-6 flex-row gap-2" importantForAccessibility="no-hide-descendants">
-              <View className="h-3 w-3 rounded-pill bg-gold" />
-              <View className="h-3 w-3 rounded-pill bg-on-primary opacity-60" />
-              <View className="h-3 w-3 rounded-pill bg-on-primary opacity-35" />
+              <View className="h-3 w-3 rounded-pill bg-primary" />
+              <View className="h-3 w-3 rounded-pill bg-primary opacity-50" />
+              <View className="h-3 w-3 rounded-pill bg-primary opacity-25" />
             </View>
           </View>
           <View className="items-center px-6 pb-14">
             <View className="min-h-11 justify-center px-3">
-              <T variant="button" className="text-on-primary">
+              <T variant="button" className="text-ink">
                 Toucher pour commencer
               </T>
             </View>

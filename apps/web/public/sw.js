@@ -1,7 +1,7 @@
 // Service worker Tomodachi : page hors ligne et cache des fichiers statiques.
-const CACHE = 'tomodachi-v1';
+const CACHE = 'tomodachi-v3';
 const OFFLINE = '/hors-ligne';
-const PRECACHE = [OFFLINE, '/kami-sama.svg', '/icons/192.png', '/icons/512.png'];
+const PRECACHE = [OFFLINE, '/kami/body-base.webp', '/kami/halo.webp', '/kami/shadow.webp', '/kami/body-dodo.webp', '/kami/halo-dodo.webp', '/icons/192.png', '/icons/512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -37,7 +37,7 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname.startsWith('/_next/static/') ||
     url.pathname.startsWith('/icons/') ||
-    url.pathname === '/kami-sama.svg'
+    url.pathname.startsWith('/kami/')
   ) {
     event.respondWith(
       caches.match(request).then(

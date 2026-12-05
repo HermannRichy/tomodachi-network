@@ -81,7 +81,7 @@ export default function Signaler() {
           </>
         ) : (
           <View className="items-center gap-2.5 py-3" accessibilityLiveRegion="polite">
-            <Kami size={110} label="Kami-sama" />
+            <Kami size={110} mood="question" label="Kami-sama" />
             <T variant="title-2">Merci, nakama</T>
             <T variant="body-sm" className="text-center text-ink-muted">
               Kami-sama examine ce contenu. Tu seras prévenu de la décision.

@@ -1,77 +1,44 @@
-// Kami-sama en calques animés : ombre fixe, corps qui rebondit, yeux qui clignent, auréole qui flotte.
-import {
-  kamiArt,
-  kamiEyesOrigin,
-  kamiHaloStrokes,
-  kamiViewBox,
-  motion,
-  type KamiShape,
-} from '@tomodachi/design-tokens';
-import { View } from 'react-native';
+// Kami-sama en calques : ombre fixe, corps qui rebondit, clignement, auréole qui flotte.
+import { kamiLayers, motion, type KamiMood } from '@tomodachi/design-tokens';
+import { Image, View, type ImageSourcePropType } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
-import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg';
 
-const vb = `${kamiViewBox.x} ${kamiViewBox.y} ${kamiViewBox.width} ${kamiViewBox.height}`;
+// Metro a besoin de require() statiques.
+const FILES: Record<string, ImageSourcePropType> = {
+  'shadow.webp': require('../../assets/images/kami/shadow.webp'),
+  'halo.webp': require('../../assets/images/kami/halo.webp'),
+  'halo-dodo.webp': require('../../assets/images/kami/halo-dodo.webp'),
+  'body-base.webp': require('../../assets/images/kami/body-base.webp'),
+  'body-joie.webp': require('../../assets/images/kami/body-joie.webp'),
+  'body-clin.webp': require('../../assets/images/kami/body-clin.webp'),
+  'body-question.webp': require('../../assets/images/kami/body-question.webp'),
+  'body-surpris.webp': require('../../assets/images/kami/body-surpris.webp'),
+  'body-agace.webp': require('../../assets/images/kami/body-agace.webp'),
+  'body-dodo.webp': require('../../assets/images/kami/body-dodo.webp'),
+  'body-cligne.webp': require('../../assets/images/kami/body-cligne.webp'),
+};
 
-function Shapes({ shapes }: { shapes: KamiShape[] }) {
-  return (
-    <>
-      {shapes.map((s, i) => {
-        const opacity = 'opacity' in s ? s.opacity : undefined;
-        if (s.kind === 'path') return <Path key={i} d={s.d} fill={s.fill} opacity={opacity} />;
-        if (s.kind === 'circle')
-          return <Circle key={i} cx={s.cx} cy={s.cy} r={s.r} fill={s.fill} />;
-        return (
-          <Ellipse
-            key={i}
-            cx={s.cx}
-            cy={s.cy}
-            rx={s.rx}
-            ry={s.ry}
-            fill={s.fill}
-            opacity={opacity}
-            rotation={s.rotate}
-            origin={s.rotate ? `${s.cx}, ${s.cy}` : undefined}
-          />
-        );
-      })}
-    </>
-  );
-}
-
-function Layer({ children }: { children: React.ReactNode }) {
-  return (
-    <Svg viewBox={vb} width="100%" height="100%" style={{ position: 'absolute', top: 0, left: 0 }}>
-      <G>{children}</G>
-    </Svg>
-  );
-}
-
-export function KamiArt({ size, animated = true }: { size: number; animated?: boolean }) {
+export function KamiArt({ size, mood = 'base', animated = true }: { size: number; mood?: KamiMood; animated?: boolean }) {
   const reduced = useReducedMotion();
   const live = animated && !reduced;
-  const height = Math.round((size * kamiViewBox.height) / kamiViewBox.width);
-  const fill = { position: 'absolute' as const, top: 0, left: 0, width: size, height };
-  const loop = (duration: number) => ({
+  const l = kamiLayers(mood);
+  const fill = { position: 'absolute' as const, top: 0, left: 0, width: size, height: size };
+  const loop = (duration: number, timing: 'ease-in-out' | 'linear' = 'ease-in-out') => ({
     animationDuration: duration,
     animationIterationCount: 'infinite' as const,
-    animationTimingFunction: 'ease-in-out' as const,
+    animationTimingFunction: timing,
   });
   return (
-    <View style={{ width: size, height }}>
-      <Layer>
-        <Shapes shapes={kamiArt.shadow} />
-      </Layer>
+    <View style={{ width: size, height: size }}>
+      <Image source={FILES[l.shadow]} style={fill} />
       <Animated.View
         style={[
           fill,
-          { transformOrigin: 'bottom' },
+          { transformOrigin: '50% 80%' },
           live && {
             animationName: {
               '0%': { transform: [{ translateY: 0 }, { scaleX: 1 }, { scaleY: 1 }] },
-              '40%': {
-                transform: [{ translateY: -height * 0.03 }, { scaleX: 0.98 }, { scaleY: 1.03 }],
-              },
+              '40%': { transform: [{ translateY: -size * 0.03 }, { scaleX: 0.98 }, { scaleY: 1.03 }] },
               '60%': { transform: [{ translateY: 0 }, { scaleX: 1.03 }, { scaleY: 0.97 }] },
               '100%': { transform: [{ translateY: 0 }, { scaleX: 1 }, { scaleY: 1 }] },
             },
@@ -79,28 +46,28 @@ export function KamiArt({ size, animated = true }: { size: number; animated?: bo
           },
         ]}
       >
-        <Layer>
-          <Shapes shapes={kamiArt.body} />
-        </Layer>
-        <Animated.View
-          style={[
-            fill,
-            { transformOrigin: `${kamiEyesOrigin.x} ${kamiEyesOrigin.y}` },
-            live && {
-              animationName: {
-                '0%': { transform: [{ scaleY: 1 }] },
-                '92%': { transform: [{ scaleY: 1 }] },
-                '95%': { transform: [{ scaleY: 0.1 }] },
-                '100%': { transform: [{ scaleY: 1 }] },
+        <Image source={FILES[l.body]} style={fill} />
+        {l.blink ? (
+          <Animated.View
+            style={[
+              fill,
+              { opacity: 0 },
+              live && {
+                animationName: {
+                  '0%': { opacity: 0 },
+                  '92%': { opacity: 0 },
+                  '93%': { opacity: 1 },
+                  '97%': { opacity: 1 },
+                  '98%': { opacity: 0 },
+                  '100%': { opacity: 0 },
+                },
+                ...loop(motion.kamiBlink, 'linear'),
               },
-              ...loop(motion.kamiBlink),
-            },
-          ]}
-        >
-          <Layer>
-            <Shapes shapes={kamiArt.eyes} />
-          </Layer>
-        </Animated.View>
+            ]}
+          >
+            <Image source={FILES[l.blink]} style={fill} />
+          </Animated.View>
+        ) : null}
       </Animated.View>
       <Animated.View
         style={[
@@ -108,29 +75,14 @@ export function KamiArt({ size, animated = true }: { size: number; animated?: bo
           live && {
             animationName: {
               '0%': { transform: [{ translateY: 0 }] },
-              '50%': { transform: [{ translateY: -height * 0.04 }] },
+              '50%': { transform: [{ translateY: -size * 0.04 }] },
               '100%': { transform: [{ translateY: 0 }] },
             },
             ...loop(motion.kamiFloat),
           },
         ]}
       >
-        <Layer>
-          {kamiArt.halo.map((s, i) =>
-            s.kind === 'ellipse' ? (
-              <Ellipse
-                key={i}
-                cx={s.cx}
-                cy={s.cy}
-                rx={s.rx}
-                ry={s.ry}
-                fill="none"
-                stroke={kamiHaloStrokes[i]!.stroke}
-                strokeWidth={kamiHaloStrokes[i]!.width}
-              />
-            ) : null,
-          )}
-        </Layer>
+        <Image source={FILES[l.halo]} style={fill} />
       </Animated.View>
     </View>
   );

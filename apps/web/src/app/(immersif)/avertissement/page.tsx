@@ -9,7 +9,7 @@ export default function Avertissement() {
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-5 pt-5 pb-10">
       <div className="flex flex-col items-center gap-2.5 text-center">
         <div className="relative">
-          <Kami size={140} alt="Kami-sama" />
+          <Kami size={140} mood="agace" alt="Kami-sama est agacé" />
           <span className="absolute top-[34px] -right-1.5 flex size-10 items-center justify-center rounded-pill border-[3px] border-background bg-danger text-on-danger">
             <Icon name="warning" size={20} />
           </span>

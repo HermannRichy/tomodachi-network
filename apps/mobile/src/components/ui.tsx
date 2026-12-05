@@ -16,6 +16,7 @@ import {
 import { extendTailwindMerge } from 'tailwind-merge';
 import type { Tone } from '@tomodachi/fixtures';
 import { Icon, type IconName } from './icon';
+import type { KamiMood } from '@tomodachi/design-tokens';
 import { KamiArt } from './kami';
 import { Animate, haptic } from './motion';
 import { useTokens } from './theme';
@@ -1097,11 +1098,14 @@ export function Note({
 
 export function Kami({
   size = 150,
+  mood = 'base',
   label,
   animated = true,
   className,
 }: {
   size?: number;
+  /** Humeur : base, joie, clin, question, surpris, agace, dodo. */
+  mood?: KamiMood;
   label?: string;
   /** false pour une pose fixe. */
   animated?: boolean;
@@ -1114,7 +1118,7 @@ export function Kami({
       accessibilityLabel={label}
       className={className}
     >
-      <KamiArt size={size} animated={animated} />
+      <KamiArt size={size} mood={mood} animated={animated} />
     </View>
   );
 }

@@ -5,7 +5,8 @@ import type { ComponentProps, ReactNode } from 'react';
 import type { Tone } from '@tomodachi/fixtures';
 import { extendTailwindMerge } from 'tailwind-merge';
 import { Icon, type IconName } from './icon';
-import { KamiSvg } from './kami';
+import type { KamiMood } from '@tomodachi/design-tokens';
+import { KamiImage } from './kami';
 
 // Fusionne les classes : la dernière l'emporte (className passé à un composant > style par défaut).
 const merge = extendTailwindMerge({
@@ -849,17 +850,20 @@ export function Note({
 
 export function Kami({
   size = 150,
+  mood = 'base',
   alt = '',
   animated = true,
   className,
 }: {
   size?: number;
+  /** Humeur : base, joie, clin, question, surpris, agace, dodo. */
+  mood?: KamiMood;
   alt?: string;
   /** false pour une pose fixe (petites tailles dans les listes, par exemple). */
   animated?: boolean;
   className?: string;
 }) {
-  return <KamiSvg size={size} alt={alt} animated={animated} className={className} />;
+  return <KamiImage size={size} mood={mood} alt={alt} animated={animated} className={className} />;
 }
 
 export function Speech({ children, className }: { children: ReactNode; className?: string }) {

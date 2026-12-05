@@ -33,7 +33,7 @@ export default function Niveau() {
           <Icon name="sparkle" size={20} className="text-gold" />
         </View>
         <Animate name="pop" duration={520}>
-          <Kami size={170} label="Kami-sama te félicite" />
+          <Kami size={170} mood="joie" label="Kami-sama te félicite" />
         </Animate>
         <T variant="label" className="tracking-[1px] text-on-primary opacity-85">
           NIVEAU SUPÉRIEUR

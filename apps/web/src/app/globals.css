@@ -176,11 +176,13 @@
   @keyframes kami-blink {
     0%,
     92%,
+    98%,
     100% {
-      transform: none;
+      opacity: 0;
     }
-    95% {
-      transform: scaleY(0.1);
+    93%,
+    97% {
+      opacity: 1;
     }
   }
   @keyframes kami-float {
@@ -196,22 +198,19 @@
 
 @layer components {
   .kami-body {
-    transform-box: fill-box;
-    transform-origin: 50% 100%;
+    transform-origin: 50% 80%;
     animation: kami-bounce 2400ms ease-in-out infinite;
   }
-  .kami-eyes {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: kami-blink 4200ms ease-in-out infinite;
+  .kami-blink {
+    opacity: 0;
+    animation: kami-blink 4200ms linear infinite;
   }
   .kami-halo {
-    transform-box: fill-box;
     transform-origin: center;
     animation: kami-float 3000ms ease-in-out infinite;
   }
   .kami-still .kami-body,
-  .kami-still .kami-eyes,
+  .kami-still .kami-blink,
   .kami-still .kami-halo {
     animation: none;
   }

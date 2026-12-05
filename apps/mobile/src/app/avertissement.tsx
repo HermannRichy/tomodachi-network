@@ -8,7 +8,7 @@ export default function Avertissement() {
     <Screen contentClassName="gap-4 px-5 pt-5">
       <View className="items-center gap-2.5">
         <View>
-          <Kami size={140} label="Kami-sama" />
+          <Kami size={140} mood="agace" label="Kami-sama est agacé" />
           <View className="absolute -right-1.5 top-[34px] h-10 w-10 items-center justify-center rounded-pill border-[3px] border-background bg-danger">
             <Icon name="warning" size={20} className="text-on-danger" />
           </View>
