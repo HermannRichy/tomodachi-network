@@ -1,90 +1,53 @@
-import { useState } from 'react';
+import { useMe } from '@tomodachi/client';
+import { kamiMoods } from '@tomodachi/design-tokens';
+import { LinearGradient } from 'expo-linear-gradient';
 import { View } from 'react-native';
-import { frames, fr, myProfile } from '@tomodachi/fixtures';
-import { SegTabs } from '@/components/controls';
+import { Screen } from '@/components/glass';
 import { Icon } from '@/components/icon';
-import { haptic } from '@/components/motion';
-import { Screen } from '@/components/layout';
-import { AppBar, AppBarTitle, Badge, Button, Card, Grid, IconButton, T, cx } from '@/components/ui';
+import { Badge3D, Button, Glass, JpMark, Kami, Overline, T, TopBar } from '@/components/ui';
 
-const ring = {
-  gold: 'border-gold',
-  sakura: 'border-sakura',
-  primary: 'border-primary',
-  success: 'border-success',
-};
+const frames = [
+  { id: 'aurore', name: 'Cadre Aurore', price: 120, colors: ['#8443FF', '#D6D0F9', '#FFFFFF'] as const },
+  { id: 'nuit', name: 'Cadre Nuit', price: 150, colors: ['#11133C', '#8443FF', '#11133C'] as const },
+  { id: 'lilas', name: 'Cadre Lilas', price: 90, colors: ['#D6D0F9', '#FFFFFF', '#D6D0F9'] as const },
+];
 
-export default function Boutique() {
-  const [coins, setCoins] = useState(myProfile.coins);
-  const [owned, setOwned] = useState<Record<string, boolean>>({ lune: true });
+export default function Shop() {
+  const me = useMe();
   return (
-    <Screen
-      header={
-        <AppBar>
-          <IconButton icon="arrow-left" label="Retour" href="/profil" />
-          <AppBarTitle>Boutique</AppBarTitle>
-          <Badge icon="coin" large className="mr-2" textClassName="tabular-nums">
-            {fr(coins)}
-          </Badge>
-        </AppBar>
-      }
-      contentClassName="pt-1"
-    >
-      <SegTabs tabs={['Cadres', 'Titres', 'Thèmes']} label="Catégories" />
-      <Card variant="primary" row className="gap-3.5">
-        <View className="h-16 w-16 items-center justify-center rounded-pill border-[5px] border-gold bg-primary-depth">
-          <Icon name="ghost" size={28} className="text-on-primary" />
+    <Screen>
+      <JpMark text="ショップ" />
+      <TopBar title="Boutique" right={<View className="h-11 flex-row items-center gap-1.5 rounded-pill border border-line bg-surface px-3.5"><Icon name="coins" size={18} weight="fill" className="text-primary" /><T weight="bold">{me.data?.coins ?? 0}</T></View>} />
+      <View className="gap-5 px-4 pt-3">
+        <Glass className="flex-row items-center gap-3 p-4">
+          <Kami mood="joie" size={70} animated={false} />
+          <T variant="body-sm" className="flex-1 text-ink-muted">Gagne des pièces en montant de niveau et en finissant les défis d’arc. Les achats arrivent avec la prochaine mise à jour de l’API.</T>
+        </Glass>
+        <Overline className="px-1">Stickers Kami-sama</Overline>
+        <View className="flex-row flex-wrap gap-2">
+          {kamiMoods.map((m) => (
+            <Glass key={m} className="items-center gap-1 p-2" style={{ width: '23%' }} radius={20}>
+              <Kami mood={m} size={60} animated={false} />
+              <T weight="bold" className="text-[11px] text-primary-strong">Offert</T>
+            </Glass>
+          ))}
         </View>
-        <View className="flex-1 gap-1">
-          <T variant="label" className="text-on-primary opacity-85">
-            ÉDITION LIMITÉE
-          </T>
-          <T variant="title-3" className="text-on-primary">
-            Pack Automne des Yokai
-          </T>
-          <T variant="caption" className="text-on-primary opacity-90">
-            Cadre, titre et thème · 3 j restants
-          </T>
+        <Overline className="px-1">Cadres d’avatar</Overline>
+        <View className="flex-row gap-2.5">
+          {frames.map((f) => (
+            <Glass key={f.id} className="flex-1 items-center gap-2 p-3" radius={22}>
+              <LinearGradient colors={f.colors} style={{ width: 64, height: 64, borderRadius: 32, padding: 3 }}><View className="flex-1 rounded-full bg-surface" /></LinearGradient>
+              <T weight="bold" className="text-center text-[12px]">{f.name}</T>
+              <Button size="sm" variant="soft" disabled block>{`${f.price}`}</Button>
+            </Glass>
+          ))}
         </View>
-        <Button variant="gold" size="sm" icon="coin">
-          600
-        </Button>
-      </Card>
-      <Grid cols={2} gap="gap-2.5">
-        {frames.map((f) => {
-          const own = !!owned[f.id];
-          return (
-            <Card key={f.id} tight className="items-center">
-              <View
-                className={cx(
-                  'h-16 w-16 rounded-pill border-[5px] bg-surface-sunken',
-                  ring[f.ring],
-                )}
-              />
-              <T variant="body-sm" weight={800} className="text-center">
-                {f.name}
-              </T>
-              <Button
-                variant={own ? 'secondary' : 'gold'}
-                size="sm"
-                block
-                disabled={!own && coins < f.price}
-                onPress={() => {
-                  if (own || coins < f.price) return;
-                  setCoins(coins - f.price);
-                  haptic('success');
-                  setOwned({ ...owned, [f.id]: true });
-                }}
-              >
-                {own ? 'Possédé' : `${f.price} pièces`}
-              </Button>
-            </Card>
-          );
-        })}
-      </Grid>
-      <T variant="caption" className="text-center text-ink-muted">
-        Gagne des pièces en relevant les défis et en montant de niveau.
-      </T>
+        <Overline className="px-1">Badges spéciaux</Overline>
+        <Glass className="flex-row items-center gap-3 p-4">
+          <Badge3D icon="couronne" size={64} />
+          <View className="flex-1"><T weight="bold">Couronne de saison</T><T variant="caption" className="text-ink-muted">Réservée à la guild gagnante de l’arc.</T></View>
+        </Glass>
+      </View>
     </Screen>
   );
 }

@@ -1,135 +1,106 @@
-import { useLocalSearchParams } from 'expo-router';
-import { View } from 'react-native';
-import { anime, featuredAnime as f, animes } from '@tomodachi/fixtures';
-import { SegTabs } from '@/components/controls';
+import { compact, timecode, useAddMoment, useAnime, useApi, useHeat } from '@tomodachi/client';
+import { useQueryClient } from '@tanstack/react-query';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { Lens, Screen } from '@/components/glass';
 import { Icon } from '@/components/icon';
-import { Screen } from '@/components/layout';
-import { StatusBarOn } from '@/components/status';
-import { Badge, Button, IconButton, List, ListItem, Note, Poster, T, Tile } from '@/components/ui';
+import { Button, cx, Empty, Glass, Img, JpMark, Pill, Progress, SectionTitle, Skeleton, T } from '@/components/ui';
+import { thump } from '@/lib/haptics';
 
-// Export web statique : une page par élément connu.
-export function generateStaticParams() {
-  return animes.map((a) => ({ id: a.id }));
+/** Carte de chaleur : les réactions horodatées des nakama, minute par minute. */
+function Heatmap({ animeId, episode }: { animeId: string; episode: number }) {
+  const heat = useHeat(animeId, episode);
+  const add = useAddMoment(animeId, episode);
+  const [pos, setPos] = useState(0.58);
+  const [w, setW] = useState(1);
+  const [sent, setSent] = useState(false);
+  const h = heat.data;
+  if (!h) return <Skeleton className="h-40 rounded-xl" />;
+  const max = Math.max(1, ...h.buckets);
+  const at = Math.round(pos * h.duration);
+  return (
+    <Glass className="gap-3 p-4">
+      <View className="flex-row items-center gap-2">
+        <T weight="bold" className="flex-1">Épisode {episode} · moments forts</T>
+        <T variant="caption" className="text-ink-muted">{compact(h.total)} réactions</T>
+      </View>
+      <Pressable
+        onLayout={(e) => setW(e.nativeEvent.layout.width)}
+        onPress={(e) => { setPos(Math.min(1, Math.max(0, e.nativeEvent.locationX / w))); setSent(false); }}
+        accessibilityLabel="Choisir le moment de l’épisode"
+        className="h-[78px] flex-row items-end gap-[3px] pt-6"
+      >
+        {h.buckets.map((v, i) => (
+          <View key={i} className={cx('flex-1 rounded-[3px]', v === max ? 'bg-primary' : v / max > 0.6 ? 'bg-primary/55' : 'bg-lilac')} style={{ height: `${10 + (v / max) * 90}%` }} />
+        ))}
+        <View pointerEvents="none" className="absolute bottom-0 top-5 w-0.5 rounded bg-ink" style={{ left: pos * w }}>
+          <View className="absolute -top-6 -left-5 rounded-md bg-ink px-1.5 py-0.5"><T weight="bold" className="text-[11px] text-background">{timecode(at)}</T></View>
+        </View>
+      </Pressable>
+      <View className="flex-row justify-between">
+        <T weight="semibold" className="text-[11.5px] text-ink-muted">0:00</T>
+        {h.peakAt != null && <T weight="bold" className="text-[11.5px] text-primary-strong">Pic Sugoi à {timecode(h.peakAt)}</T>}
+        <T weight="semibold" className="text-[11.5px] text-ink-muted">{timecode(h.duration)}</T>
+      </View>
+      <Button variant={sent ? 'soft' : 'primary'} icon={sent ? 'check' : 'sparkle'} iconWeight="fill" onPress={() => { thump(); add.mutate(at); setSent(true); }}>
+        {sent ? `Sugoi posé à ${timecode(at)}` : `Réagir Sugoi à ${timecode(at)}`}
+      </Button>
+    </Glass>
+  );
 }
 
-export default function FicheAnime() {
+export default function Anime() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const a = anime(id);
-  const isFeatured = a.id === f.id;
-  const tones = {
-    1: 'bg-poster-1',
-    2: 'bg-poster-2',
-    3: 'bg-poster-3',
-    4: 'bg-poster-4',
-    5: 'bg-poster-5',
-    6: 'bg-poster-6',
-  } as const;
+  const anime = useAnime(id);
+  const api = useApi();
+  const qc = useQueryClient();
+  const a = anime.data;
+  if (anime.isPending) return <Screen><Skeleton className="m-5 h-80 rounded-xl" /></Screen>;
+  if (!a) return <Screen><Empty mood="question" title="Anime introuvable" /></Screen>;
+  const w = a.me?.watchlist;
+  const ep = Math.max(1, w?.episode ?? 1);
+  const next = async () => {
+    thump();
+    await api.nextEpisode(a.id);
+    void qc.invalidateQueries({ queryKey: ['anime', id] });
+    void qc.invalidateQueries({ queryKey: ['watchlist'] });
+  };
   return (
-    <Screen bg={tones[a.tone]} contentClassName="bg-background px-0 pt-0">
-      <StatusBarOn surface="media" />
-      <Poster tone={a.tone} free className="h-[250px] justify-between rounded-none p-0">
-        <View className="min-h-[52px] flex-row items-center px-2 pb-1.5 pt-0.5">
-          <IconButton
-            icon="arrow-left"
-            label="Retour"
-            href="/watchlist"
-            className="rounded-pill bg-scrim/25"
-            iconClassName="text-on-media"
-          />
-          <View className="flex-1" />
-          <IconButton
-            icon="share-network"
-            label="Partager"
-            className="rounded-pill bg-scrim/25"
-            iconClassName="text-on-media"
-          />
+    <Screen>
+      <View style={{ height: 300, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, overflow: 'hidden' }}>
+        <Img src={a.bannerUrl ?? a.coverUrl} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
+        <View style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(17,19,60,.45)' }} />
+        <View className="flex-row justify-between px-5 pt-14">
+          <Lens icon="arrow-left" label="Retour" onPress={() => (router.canGoBack() ? router.back() : router.replace('/explorer'))} />
+          <Lens icon={a.me?.favorite ? 'heart' : 'bookmark'} label="Favori" />
         </View>
-        <View className="gap-1 px-5 pb-[18px]">
-          {isFeatured && (
-            <Badge tone="live" className="self-start">
-              {f.nextEpisode}
-            </Badge>
-          )}
-          <T variant="title-1" accessibilityRole="header" className="text-on-media">
-            {a.title}
-          </T>
-          <T variant="body-sm" className="text-on-media opacity-90">
-            {f.year} · {a.episodes} épisodes · {f.genres}
-          </T>
+        <View className="absolute bottom-5 left-5 right-5">
+          <View className="flex-row flex-wrap gap-1.5">{a.genres.map((g) => <View key={g} className="rounded-pill border border-white/40 bg-white/20 px-2.5 py-0.5"><T weight="bold" className="text-[11.5px] text-white">{g}</T></View>)}</View>
+          <T variant="title" className="mt-2 text-[26px] leading-[31px] text-white">{a.title}</T>
+          <T variant="body-sm" className="mt-1 text-white/85">{a.year} · {a.episodes ?? '?'} épisodes{a.averageScore ? ` · ${a.averageScore} %` : ''}</T>
         </View>
-      </Poster>
-      <View className="gap-3.5 px-4 pt-4">
-        <View className="flex-row gap-4">
-          <View className="flex-row items-center gap-1">
-            <Icon name="star" fill size={18} className="text-gold-depth" />
-            <T variant="body-sm" weight={900}>
-              {f.rating}
-            </T>
-            <T variant="body-sm" className="text-ink-muted">
-              / 5
-            </T>
+      </View>
+      <JpMark text="アニメ" top={300} />
+      <View className="gap-5 px-4 pt-5">
+        <Glass className="flex-row items-center gap-4 p-4">
+          <View className="flex-1">
+            <T variant="overline" className="text-ink-muted">Ma progression</T>
+            <T variant="heading" className="mt-1 text-[18px]">{w ? `Épisode ${w.episode}${a.episodes ? ` / ${a.episodes}` : ''}` : 'Pas encore commencé'}</T>
+            {w && a.episodes ? <Progress value={w.episode / a.episodes} className="mt-2" /> : null}
           </View>
-          <T variant="body-sm" className="text-ink-muted">
-            <T variant="body-sm" weight={900} className="tabular-nums">
-              {f.followers}
-            </T>{' '}
-            nakama le suivent
-          </T>
+          <Button icon="plus" onPress={next}>{w ? 'Épisode vu' : 'Commencer'}</Button>
+        </Glass>
+        {a.description && <T className="px-1">{a.description}</T>}
+        <View className="flex-row flex-wrap gap-2 px-1">
+          <Pill>{compact(a.stats.fans)} fans</Pill>
+          <Pill>{compact(a.stats.watching)} le regardent</Pill>
+          {a.nextEpisodeAt && <Pill tone="night">Prochain ép. {new Date(a.nextEpisodeAt).toLocaleDateString('fr-FR', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</Pill>}
         </View>
-        <View className="flex-row gap-2">
-          <Button href="/watchlist" icon="check" className="flex-1">
-            {`En cours · ép. ${f.currentEpisode}`}
-          </Button>
-          <Button
-            variant="secondary"
-            size="icon"
-            icon="bookmark-simple"
-            iconFill
-            label="Retirer de la watchlist"
-          />
-        </View>
-        <Note tone="sakura" icon="eye-slash">
-          Spoilers masqués au-delà de l&apos;épisode {f.currentEpisode}
-        </Note>
-        <SegTabs tabs={['Épisodes', 'Discussions', 'Fan art']} label="Contenu de l'anime" />
-        <List>
-          {f.episodeList.map((e) => {
-            const inner = (
-              <>
-                {e.status === 'seen' && (
-                  <Tile icon="check" tone="success-ok" size={36} round iconSize={20} />
-                )}
-                {e.status === 'party' && (
-                  <Tile icon="popcorn" tone="sakura-solid" size={36} round />
-                )}
-                {e.status === 'locked' && <Tile icon="lock-simple" tone="muted" size={36} round />}
-                <View className="flex-1 gap-1">
-                  <T
-                    variant="body-sm"
-                    weight={800}
-                    className={e.status === 'locked' ? 'text-ink-muted' : 'text-ink'}
-                  >
-                    Ép. {e.number} · {e.title}
-                  </T>
-                  <T
-                    variant="caption"
-                    weight={e.status === 'party' ? 800 : 700}
-                    className={e.status === 'party' ? 'text-sakura' : 'text-ink-muted'}
-                  >
-                    {e.note}
-                  </T>
-                </View>
-              </>
-            );
-            return e.status === 'party' ? (
-              <ListItem key={e.number} href="/watch-party" chevron>
-                {inner}
-              </ListItem>
-            ) : (
-              <ListItem key={e.number}>{inner}</ListItem>
-            );
-          })}
-        </List>
+        <SectionTitle>Réactions horodatées</SectionTitle>
+        <T variant="body-sm" className="-mt-3 px-1 text-ink-muted">Pose un Sugoi au moment exact où une scène t’a marqué. La courbe montre les moments forts de l’épisode.</T>
+        <Heatmap animeId={a.id} episode={ep} />
+        <Button variant="night" icon="pencil-simple" iconWeight="regular" block href={{ pathname: '/publier', params: { anime: a.id } }}>Publier sur cet anime</Button>
       </View>
     </Screen>
   );

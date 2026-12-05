@@ -1,149 +1,54 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
-import { me, quiz } from '@tomodachi/fixtures';
-import { Icon } from '@/components/icon';
-import { Animate, haptic } from '@/components/motion';
+import { Pressable, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { Bottom, Screen } from '@/components/layout';
-import { AppBar, AppBarTitle, Avatar, Bar, Button, Card, IconButton, T, cx } from '@/components/ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Blobs, Button, cx, IconButton, JpMark, Kami, Progress, T } from '@/components/ui';
+import { success, warn } from '@/lib/haptics';
+import { quiz } from '@/lib/quiz';
 
 export default function Quiz() {
-  const [picked, setPicked] = useState<string | null>(null);
-  const right = picked === quiz.good;
-  const o = quiz.opponent;
+  const insets = useSafeAreaInsets();
+  const [i, setI] = useState(0);
+  const [score, setScore] = useState(0);
+  const [picked, setPicked] = useState<number | null>(null);
+  const q = quiz[i]!;
+  const pick = (k: number) => {
+    if (picked != null) return;
+    setPicked(k);
+    if (k === q.ok) { success(); setScore((s) => s + 1); } else warn();
+  };
+  const next = () => {
+    if (i + 1 >= quiz.length) router.replace({ pathname: '/quiz-resultat', params: { score: String(score), total: String(quiz.length) } });
+    else { setI(i + 1); setPicked(null); }
+  };
   return (
-    <Screen
-      header={
-        <AppBar>
-          <IconButton icon="x" label="Quitter le quiz" href="/guerre-guilds" />
-          <AppBarTitle center>
-            Question {quiz.index} / {quiz.total}
-          </AppBarTitle>
-          <View className="h-11 w-11" />
-        </AppBar>
-      }
-      contentClassName="gap-4 px-5 pt-1"
-    >
-      <Card tight row className="justify-between">
-        <View className="flex-row items-center gap-2">
-          <Avatar initial={me.initial} tone={me.tone} size="s" />
-          <View>
-            <T variant="body-sm" weight={800}>
-              Toi
-            </T>
-            <T
-              variant="title-3"
-              className="text-primary tabular-nums"
-              accessibilityLiveRegion="polite"
-            >
-              {picked ? (right ? 400 : 300) : 300}
-            </T>
-          </View>
-        </View>
-        <T variant="label" className="text-ink-muted">
-          VS
-        </T>
-        <View className="flex-row items-center gap-2">
-          <View className="items-end">
-            <T variant="body-sm" weight={800}>
-              {o.name}
-            </T>
-            <T variant="title-3" className="text-sakura tabular-nums">
-              200
-            </T>
-          </View>
-          <Avatar initial={o.initial} tone={o.tone} size="s" />
-        </View>
-      </Card>
-      <View className="gap-1.5">
-        <View className="flex-row justify-between">
-          <T variant="label" className="text-ink-muted">
-            Temps restant
-          </T>
-          <T variant="label" className="text-sakura tabular-nums">
-            0:08
-          </T>
-        </View>
-        <Bar value={55} variant="war" label="Temps restant" />
+    <View className="flex-1 bg-background" style={{ paddingTop: insets.top + 10, paddingBottom: insets.bottom + 20 }}>
+      <Blobs />
+      <JpMark text="クイズ" />
+      <View className="flex-row items-center gap-3 px-5">
+        <IconButton icon="x" label="Quitter le quiz" onPress={() => router.back()} />
+        <Progress value={(i + (picked != null ? 1 : 0)) / quiz.length} className="h-2.5 flex-1" />
+        <T variant="heading" className="w-12 text-right text-[14px]">{i + 1}/{quiz.length}</T>
       </View>
-      <T variant="title-2" accessibilityRole="header" className="py-3 text-center">
-        {quiz.question}
-      </T>
-      <View className="gap-2.5">
-        {quiz.answers.map((a) => {
-          const variant = !picked
-            ? 'secondary'
-            : a.key === quiz.good
-              ? 'primary'
-              : a.key === picked
-                ? 'danger'
-                : 'secondary';
-          const ink =
-            variant === 'primary'
-              ? 'text-on-primary'
-              : variant === 'danger'
-                ? 'text-on-danger'
-                : 'text-primary';
-          const effect = picked && a.key === quiz.good ? 'pop' : picked === a.key ? 'shake' : null;
-          const button = (
-            <Button
-              variant={variant}
-              block
-              onPress={() => {
-                if (picked) return;
-                setPicked(a.key);
-                haptic(a.key === quiz.good ? 'success' : 'error');
-              }}
-              accessibilityState={{ selected: picked === a.key }}
-              className="justify-start gap-3"
-            >
-              <View className="h-8 w-8 items-center justify-center rounded-md bg-surface-sunken">
-                <T weight={900}>{a.key}</T>
+      <View className="items-center px-5 pt-6">
+        <Kami mood={picked == null ? 'question' : picked === q.ok ? 'joie' : 'surpris'} size={130} />
+        <T variant="title" className="mt-3 text-center text-[22px] leading-[28px]">{q.q}</T>
+      </View>
+      <Animated.View key={i} entering={FadeInDown} className="gap-2.5 px-5 pt-6">
+        {q.a.map((a, k) => {
+          const state = picked == null ? 'idle' : k === q.ok ? 'good' : k === picked ? 'bad' : 'dim';
+          return (
+            <Pressable key={a} onPress={() => pick(k)} className={cx('min-h-14 flex-row items-center gap-3 rounded-lg px-4', state === 'good' ? 'bg-primary' : state === 'bad' ? 'bg-night' : 'border border-line bg-surface', state === 'dim' && 'opacity-50')}>
+              <View className={cx('h-8 w-8 items-center justify-center rounded-full', state === 'good' || state === 'bad' ? 'bg-white/20' : 'bg-primary-soft')}>
+                <T weight="bold" className={cx('text-[13px]', state === 'good' || state === 'bad' ? 'text-white' : 'text-primary-strong')}>{'ABCD'[k]}</T>
               </View>
-              <T variant="button" className={ink}>
-                {a.label}
-              </T>
-            </Button>
-          );
-          return effect ? (
-            <Animate key={a.key} name={effect} trigger={picked ?? ''}>
-              {button}
-            </Animate>
-          ) : (
-            <View key={a.key}>{button}</View>
+              <T weight="bold" className={cx('flex-1 text-[15px]', (state === 'good' || state === 'bad') && 'text-white')}>{a}</T>
+            </Pressable>
           );
         })}
-      </View>
-      {picked && (
-        <Animated.View entering={FadeInDown.duration(320)} style={{ marginTop: 'auto' }}>
-          <Bottom className="pt-2">
-            <View
-              accessibilityLiveRegion="polite"
-              className={cx(
-                'flex-row items-center gap-2 rounded-md p-3',
-                right ? 'bg-success-soft' : 'bg-danger-soft',
-              )}
-            >
-              <Icon
-                name={right ? 'check-circle' : 'warning'}
-                className={right ? 'text-success-ink' : 'text-danger-ink'}
-              />
-              <T
-                variant="body-sm"
-                weight={800}
-                className={cx('flex-1', right ? 'text-success-ink' : 'text-danger-ink')}
-              >
-                {right
-                  ? 'Bien joué ! +100 points pour ta guild'
-                  : 'Raté, la bonne réponse était Mecha'}
-              </T>
-            </View>
-            <Button href="/quiz-resultat" block>
-              Question suivante
-            </Button>
-          </Bottom>
-        </Animated.View>
-      )}
-    </Screen>
+      </Animated.View>
+      {picked != null && <View className="mt-auto px-5"><Button size="lg" onPress={next}>{i + 1 >= quiz.length ? 'Voir mon score' : 'Question suivante'}</Button></View>}
+    </View>
   );
 }

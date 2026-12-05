@@ -1,101 +1,58 @@
-import { useState } from 'react';
-import { myProfile } from '@tomodachi/fixtures';
-import { ThemeSwitch, Toggle } from '@/components/controls';
-import { Screen } from '@/components/layout';
-import {
-  AppBar,
-  AppBarTitle,
-  Badge,
-  Button,
-  IconButton,
-  List,
-  ListItem,
-  SectionTitle,
-  T,
-} from '@/components/ui';
+import { useMe, useUpdateMe } from '@tomodachi/client';
+import Constants from 'expo-constants';
+import { router } from 'expo-router';
+import * as Updates from 'expo-updates';
+import { View } from 'react-native';
+import { Screen } from '@/components/glass';
+import { Glass, Kami, Overline, Row, T, Toggle, TopBar } from '@/components/ui';
+import { auth } from '@/lib/auth';
+import { DEMO } from '@/lib/config';
+import { setTheme, useTheme } from '@/lib/theme';
 
-export default function Parametres() {
-  const [priv, setPriv] = useState(false);
-  const [spoil, setSpoil] = useState(true);
-  const [push, setPush] = useState(true);
-  const row = 'min-h-[52px]';
+export default function Settings() {
+  const me = useMe();
+  const update = useUpdateMe();
+  const theme = useTheme();
+  const m = me.data;
+  const logout = async () => {
+    if (!DEMO) await auth.signOut().catch(() => {});
+    router.replace('/bienvenue');
+  };
   return (
-    <Screen
-      header={
-        <AppBar>
-          <IconButton icon="arrow-left" label="Retour" href="/profil" />
-          <AppBarTitle>Paramètres</AppBarTitle>
-        </AppBar>
-      }
-      contentClassName="gap-2.5 pt-1"
-    >
-      <SectionTitle>Apparence</SectionTitle>
-      <ThemeSwitch />
-      <List>
-        <ListItem icon="translate" chevron className={row} onPress={() => {}}>
-          <T variant="body-sm" weight={800} className="flex-1">
-            Langue
-          </T>
-          <T variant="body-sm" className="text-ink-muted">
-            Français
-          </T>
-        </ListItem>
-      </List>
-      <SectionTitle className="mt-1.5">Compte et sécurité</SectionTitle>
-      <List>
-        <ListItem href="/deux-facteurs" icon="shield-check" chevron className={row}>
-          <T variant="body-sm" weight={800} className="flex-1">
-            Double authentification
-          </T>
-          <Badge tone="success">Activée</Badge>
-        </ListItem>
-        <ListItem icon="envelope-simple" chevron className={row} onPress={() => {}}>
-          <T variant="body-sm" weight={800} className="flex-1">
-            Email
-          </T>
-          <T variant="body-sm" className="max-w-[130px] text-ink-muted" numberOfLines={1}>
-            {myProfile.email}
-          </T>
-        </ListItem>
-      </List>
-      <SectionTitle className="mt-1.5">Confidentialité</SectionTitle>
-      <List>
-        <ListItem icon="lock-simple" className={row}>
-          <T variant="body-sm" weight={800} className="flex-1">
-            Compte privé
-          </T>
-          <Toggle on={priv} onChange={setPriv} label="Compte privé" />
-        </ListItem>
-        <ListItem icon="eye-slash" className={row}>
-          <T variant="body-sm" weight={800} className="flex-1">
-            Masquer les spoilers
-          </T>
-          <Toggle on={spoil} onChange={setSpoil} label="Masquer les spoilers" />
-        </ListItem>
-        <ListItem icon="bell" className={row}>
-          <T variant="body-sm" weight={800} className="flex-1">
-            Notifications push
-          </T>
-          <Toggle on={push} onChange={setPush} label="Notifications push" />
-        </ListItem>
-        <ListItem icon="prohibit" chevron className={row} onPress={() => {}}>
-          <T variant="body-sm" weight={800} className="flex-1">
-            Comptes bloqués
-          </T>
-          <T variant="body-sm" className="text-ink-muted">
-            2
-          </T>
-        </ListItem>
-      </List>
-      <Button
-        href="/bienvenue"
-        variant="secondary-danger"
-        block
-        icon="sign-out"
-        className="mt-auto"
-      >
-        Se déconnecter
-      </Button>
+    <Screen>
+      <TopBar title="Paramètres" />
+      <View className="gap-4 px-4 pt-3">
+        <Overline className="px-1">Apparence</Overline>
+        <Glass><Row icon={theme === 'dark' ? 'moon' : 'sun'} title="Mode sombre" sub="Le thème clair reste celui par défaut" right={<Toggle value={theme === 'dark'} onChange={(v) => setTheme(v ? 'dark' : 'light')} />} /></Glass>
+        <Overline className="px-1">Contenu</Overline>
+        <Glass>
+          <Row icon="eye-slash" title="Masquer les spoilers" sub="Selon ta progression dans la watchlist" right={<Toggle value={!!m?.hideSpoilers} onChange={(v) => update.mutate({ hideSpoilers: v })} />} />
+          <View className="h-px bg-line" />
+          <Row icon="bell-simple" title="Notifications push" right={<Toggle value={!!m?.pushEnabled} onChange={(v) => update.mutate({ pushEnabled: v })} />} />
+          <View className="h-px bg-line" />
+          <Row icon="lock" title="Profil privé" sub="Seuls tes nakama voient tes publications" right={<Toggle value={!!m?.isPrivate} onChange={(v) => update.mutate({ isPrivate: v })} />} />
+        </Glass>
+        <Overline className="px-1">Compte</Overline>
+        <Glass>
+          <Row icon="pencil-simple" title="Modifier le profil" href="/modifier-profil" />
+          <View className="h-px bg-line" />
+          <Row icon="television" title="Ma watchlist" href="/watchlist" />
+          <View className="h-px bg-line" />
+          <Row icon="handshake" title="Senpai et kohai" href="/senpai" />
+          <View className="h-px bg-line" />
+          <Row icon="storefront" title="Boutique" sub={m ? `${m.coins} pièces` : undefined} href="/boutique" />
+          <View className="h-px bg-line" />
+          <Row icon="shield-check" title="Double authentification" sub={m?.twoFactorEnabled ? 'Activée' : 'Désactivée'} href="/deux-facteurs" />
+          <View className="h-px bg-line" />
+          <Row icon="key" title="Mot de passe" href="/mot-de-passe" />
+        </Glass>
+        <Glass><Row icon="sign-out" title="Se déconnecter" onPress={logout} danger /></Glass>
+        <View className="items-center gap-1 py-4">
+          <Kami mood="clin" size={72} animated={false} />
+          <T variant="caption" className="text-ink-muted">Tomodachi {Constants.expoConfig?.version} · {DEMO ? 'mode démo' : m?.email}</T>
+          <T variant="caption" className="text-ink-muted">Mise à jour {Updates.updateId ? Updates.updateId.slice(0, 8) : 'embarquée'}</T>
+        </View>
+      </View>
     </Screen>
   );
 }

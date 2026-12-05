@@ -1,138 +1,43 @@
+import { useGuildRanking, useSeason } from '@tomodachi/client';
 import { View } from 'react-native';
-import { fr, guildWar as w } from '@tomodachi/fixtures';
-import { Icon, type IconName } from '@/components/icon';
-import { Bottom, Screen } from '@/components/layout';
-import {
-  AppBar,
-  AppBarTitle,
-  Avatar,
-  Badge,
-  Button,
-  Card,
-  IconButton,
-  List,
-  ListItem,
-  SectionTitle,
-  T,
-  cx,
-} from '@/components/ui';
+import Animated, { FadeInUp } from 'react-native-reanimated';
+import { Screen } from '@/components/glass';
+import { Icon } from '@/components/icon';
+import { JpMark, Kami, Slime, T, TopBar } from '@/components/ui';
 
-const trialIcons: Record<string, IconName> = {
-  question: 'question',
-  pencil: 'pencil-simple',
-  target: 'target',
-};
-
-export default function GuerreGuilds() {
-  const total = w.us.score + w.them.score;
+export default function GuildWar() {
+  const ranking = useGuildRanking();
+  const season = useSeason();
+  const top = ranking.data ?? [];
+  const podium = [top[1], top[0], top[2]];
+  const h = [130, 170, 104];
   return (
-    <Screen
-      header={
-        <AppBar>
-          <IconButton icon="arrow-left" label="Retour" href="/guild" />
-          <AppBarTitle>Guerre de guilds</AppBarTitle>
-          <Badge tone="sakura" icon="timer" className="mr-2">
-            {w.timer}
-          </Badge>
-        </AppBar>
-      }
-      contentClassName="pt-1"
-    >
-      <Card className="gap-3.5">
-        <View className="flex-row items-center justify-around">
-          <View className="items-center gap-1.5">
-            <View className="h-16 w-16 items-center justify-center rounded-lg border-b-4 border-sakura-depth bg-sakura">
-              <Icon name="shield" fill size={32} className="text-on-sakura" />
-            </View>
-            <T variant="body-sm" weight={800}>
-              {w.us.name}
-            </T>
-            <T variant="title-1" className="text-sakura tabular-nums">
-              {fr(w.us.score)}
-            </T>
-          </View>
-          <View className="h-11 w-11 items-center justify-center rounded-pill bg-surface-sunken">
-            <Icon name="sword" className="text-ink-muted" />
-          </View>
-          <View className="items-center gap-1.5">
-            <View className="h-16 w-16 items-center justify-center rounded-lg border-b-4 border-primary-depth bg-poster-1">
-              <Icon name="shield" fill size={32} className="text-on-media" />
-            </View>
-            <T variant="body-sm" weight={800}>
-              {w.them.name}
-            </T>
-            <T variant="title-1" className="text-ink-muted tabular-nums">
-              {fr(w.them.score)}
-            </T>
-          </View>
-        </View>
-        <View
-          className="h-3.5 flex-row overflow-hidden rounded-pill"
-          accessibilityLabel={`${w.us.name} ${fr(w.us.score)} points, ${w.them.name} ${fr(w.them.score)} points`}
-        >
-          <View className="h-full bg-sakura" style={{ width: `${(w.us.score / total) * 100}%` }} />
-          <View className="h-full flex-1 bg-primary" />
-        </View>
-        <T variant="body-sm" weight={800} className="text-center text-sakura">
-          Vous menez de {w.us.score - w.them.score} points
-        </T>
-      </Card>
-      <View className="gap-2">
-        <SectionTitle>Épreuves</SectionTitle>
-        <List>
-          {w.trials.map((t) => (
-            <ListItem key={t.label} icon={trialIcons[t.icon]}>
-              <T variant="body-sm" weight={800} className="flex-1">
-                {t.label}
-              </T>
-              <T variant="body-sm" className="text-ink-muted tabular-nums">
-                <T variant="body-sm" weight={900} className="text-sakura">
-                  {t.us}
-                </T>{' '}
-                · {t.them}
-              </T>
-            </ListItem>
-          ))}
-        </List>
+    <Screen>
+      <JpMark text="戦争" />
+      <TopBar title="Guerre des guilds" sub={season.data ? `${season.data.name} · J-${season.data.daysLeft}` : undefined} />
+      <View className="flex-row items-end justify-center gap-3 px-5 pt-10">
+        {podium.map((g, i) => g && (
+          <Animated.View key={g.id} entering={FadeInUp.delay(i * 120).springify()} className="w-[30%] items-center gap-2">
+            {i === 1 && <Kami mood="joie" size={70} />}
+            <View className="h-14 w-14 items-center justify-center rounded-[18px]" style={{ backgroundColor: g.emblemColor }}><Icon name="shield" size={28} weight="fill" color="#fff" /></View>
+            <T weight="bold" className="text-center text-[13px] leading-[16px]">{g.name}</T>
+            {i === 1 ? (
+              <Slime radius={22} style={{ width: '100%', height: h[i], borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }}>
+                <T variant="display" className="text-[30px] italic text-white">{g.rank}</T>
+                <T weight="bold" className="text-[12px] text-white/80">{g.seasonPoints.toLocaleString('fr-FR')} pts</T>
+              </Slime>
+            ) : (
+              <View className="w-full items-center justify-center rounded-t-[22px] border border-line bg-surface" style={{ height: h[i] }}>
+                <T variant="display" className="text-[30px] italic">{g.rank}</T>
+                <T weight="bold" className="text-[12px] text-ink-muted">{g.seasonPoints.toLocaleString('fr-FR')} pts</T>
+              </View>
+            )}
+          </Animated.View>
+        ))}
       </View>
-      <View className="gap-2">
-        <SectionTitle>Meilleurs guerriers</SectionTitle>
-        <List>
-          {w.warriors.map((x) => (
-            <ListItem key={x.rank} className={cx(x.isMe && 'bg-primary-soft')}>
-              <T
-                weight={900}
-                className={cx(
-                  'w-4 tabular-nums',
-                  x.rank === 1 ? 'text-gold-depth' : x.isMe ? 'text-primary-ink' : 'text-ink-muted',
-                )}
-              >
-                {x.rank}
-              </T>
-              <Avatar initial={x.member.initial} tone={x.member.tone} size="s" />
-              <T
-                variant="body-sm"
-                weight={800}
-                className={cx('flex-1', x.isMe && 'text-primary-ink')}
-              >
-                {x.isMe ? 'Toi' : x.member.name}
-              </T>
-              <T
-                variant="body-sm"
-                weight={800}
-                className={cx('tabular-nums', x.isMe && 'text-primary-ink')}
-              >
-                {x.points} pts
-              </T>
-            </ListItem>
-          ))}
-        </List>
+      <View className="mx-4 rounded-b-xl bg-surface/70 p-4">
+        <T variant="body-sm" className="text-center text-ink-muted">La guild en tête à la fin de l’arc gagne {season.data?.finalReward ?? 'une récompense légendaire'} pour chacun de ses membres.</T>
       </View>
-      <Bottom>
-        <Button href="/quiz" variant="sakura" block icon="sword">
-          Lancer un quiz battle
-        </Button>
-      </Bottom>
     </Screen>
   );
 }

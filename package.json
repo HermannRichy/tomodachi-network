@@ -20,7 +20,8 @@
     "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,css}\"",
     "test": "turbo run test",
     "test:e2e": "pnpm --filter @tomodachi/backend test:e2e",
-    "seed": "pnpm --filter @tomodachi/backend db:seed"
+    "seed": "pnpm --filter @tomodachi/backend db:seed",
+    "update:mobile": "pnpm --filter @tomodachi/mobile update:preview"
   },
   "devDependencies": {
     "prettier": "3.6.2",

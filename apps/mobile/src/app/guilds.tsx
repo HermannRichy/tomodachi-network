@@ -1,111 +1,35 @@
+import { useGuildRanking, useMe } from '@tomodachi/client';
 import { View } from 'react-native';
-import { fr, guilds } from '@tomodachi/fixtures';
+import { Screen } from '@/components/glass';
 import { Icon } from '@/components/icon';
-import { Screen } from '@/components/layout';
-import {
-  AppBar,
-  AppBarTitle,
-  Button,
-  Card,
-  IconButton,
-  Input,
-  List,
-  ListItem,
-  SectionTitle,
-  T,
-  Tile,
-  cx,
-  guildTone,
-} from '@/components/ui';
+import { Button, Glass, JpMark, Kami, Overline, T, TopBar } from '@/components/ui';
 
 export default function Guilds() {
-  const ranking = [guilds.tengu, guilds.kitsune, guilds.sakura, guilds.mecha];
-  const c = guilds.cuisine;
+  const ranking = useGuildRanking();
+  const me = useMe();
+  const canFound = (me.data?.level ?? 0) >= 10;
   return (
-    <Screen
-      header={
-        <AppBar>
-          <IconButton icon="arrow-left" label="Retour" href="/guild" />
-          <AppBarTitle>Guilds</AppBarTitle>
-        </AppBar>
-      }
-      contentClassName="pt-1"
-    >
-      <Input
-        sunken
-        icon="magnifying-glass"
-        placeholder="Chercher une guild"
-        accessibilityLabel="Chercher une guild"
-      />
-      <Card tight row onPress={() => {}} label="Créer ma guild" className="border-dashed">
-        <Tile icon="plus" tone="primary" />
-        <View className="flex-1 gap-1">
-          <T weight={800}>Créer ma guild</T>
-          <T variant="caption" className="text-ink-muted">
-            Dès le niveau 10 · 500 pièces
-          </T>
-        </View>
-        <Icon name="caret-right" size={20} className="text-ink-muted" />
-      </Card>
-      <View className="gap-2">
-        <View className="flex-row items-center justify-between">
-          <SectionTitle>Classement de la saison</SectionTitle>
-          <T variant="caption" className="text-ink-muted">
-            Arc d&apos;automne
-          </T>
-        </View>
-        <List>
-          {ranking.map((g) => {
-            const mine = g.tone === null;
-            return (
-              <ListItem key={g.id} className={cx(mine && 'bg-sakura-soft')}>
-                {g.rank === 1 ? (
-                  <View className="w-7 items-center">
-                    <Icon name="crown" className="text-gold-depth" />
-                  </View>
-                ) : (
-                  <T
-                    variant="title-3"
-                    className={cx(
-                      'w-7 text-center tabular-nums',
-                      mine ? 'text-sakura' : 'text-ink-muted',
-                    )}
-                  >
-                    {g.rank}
-                  </T>
-                )}
-                <Tile icon="shield" fill tone={guildTone(g.tone)} size={40} iconSize={20} />
-                <View className="flex-1 gap-1">
-                  <T variant="body-sm" weight={800}>
-                    {g.name}
-                    {mine && ' · ta guild'}
-                  </T>
-                  <T
-                    variant="caption"
-                    className={cx('tabular-nums', mine ? 'text-sakura-ink' : 'text-ink-muted')}
-                  >
-                    {fr(g.points)} pts · {g.members} membres
-                  </T>
-                </View>
-              </ListItem>
-            );
-          })}
-        </List>
-      </View>
-      <View className="gap-2">
-        <SectionTitle>Pour toi</SectionTitle>
-        <Card tight row>
-          <Tile icon="shield" fill tone={guildTone(c.tone)} />
-          <View className="flex-1 gap-1">
-            <T weight={800}>{c.name}</T>
-            <T variant="caption" className="text-ink-muted">
-              {c.genre} · {c.members} membres
-            </T>
+    <Screen>
+      <JpMark text="ギルド" />
+      <TopBar title="Guilds" />
+      <View className="gap-4 px-4 pt-3">
+        <Glass className="flex-row items-center gap-4 p-5">
+          <View className="flex-1">
+            <T variant="heading">Fonde ta guild</T>
+            <T variant="body-sm" className="mt-1 text-ink-muted">{canFound ? `Dès le niveau 10, pour 500 pièces. Tu en as ${me.data?.coins ?? 0}.` : 'Atteins le niveau 10 et réunis 500 pièces.'}</T>
+            <View className="mt-3 flex-row"><Button size="sm" icon="plus" disabled={!canFound || (me.data?.coins ?? 0) < 500}>Fonder</Button></View>
           </View>
-          <Button variant="sakura" size="sm">
-            Rejoindre
-          </Button>
-        </Card>
+          <Kami mood={canFound ? 'joie' : 'question'} size={96} />
+        </Glass>
+        <Overline className="px-1">Classement de la saison</Overline>
+        {(ranking.data ?? []).map((g) => (
+          <Glass key={g.id} className="flex-row items-center gap-3 p-3" radius={24}>
+            <T variant="heading" className="w-7 text-center text-[18px] text-primary">{g.rank}</T>
+            <View className="h-12 w-12 items-center justify-center rounded-[16px]" style={{ backgroundColor: g.emblemColor }}><Icon name="shield" size={24} weight="fill" color="#fff" /></View>
+            <View className="flex-1"><T weight="bold" numberOfLines={1}>{g.name}</T><T variant="caption" className="text-ink-muted">{g.memberCount} membres</T></View>
+            <T variant="heading" className="text-[14px]">{g.seasonPoints.toLocaleString('fr-FR')}</T>
+          </Glass>
+        ))}
       </View>
     </Screen>
   );

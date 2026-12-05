@@ -1,123 +1,64 @@
+import { useClaimChallenge, useSeason } from '@tomodachi/client';
 import { useState } from 'react';
-import { View } from 'react-native';
-import { season } from '@tomodachi/fixtures';
-import { Icon, type IconName } from '@/components/icon';
-import { Animate, Confetti, haptic } from '@/components/motion';
-import { Screen } from '@/components/layout';
-import { StatusBarOn } from '@/components/status';
-import { Badge, Bar, Button, Card, IconButton, SectionTitle, T } from '@/components/ui';
-
-const icons: Record<string, IconName> = {
-  popcorn: 'popcorn',
-  pencil: 'pencil-simple',
-  question: 'question',
-  graduation: 'graduation-cap',
-};
-const iconTone = { gold: 'text-gold-depth', primary: 'text-primary', sakura: 'text-sakura' };
-const barVariant = { gold: 'watch', primary: 'default', sakura: 'war' } as const;
+import { Modal, Pressable, Text, View } from 'react-native';
+import Animated, { ZoomIn } from 'react-native-reanimated';
+import { Screen } from '@/components/glass';
+import { Icon } from '@/components/icon';
+import { Button, cx, Empty, Glass, JpMark, Kami, Progress, SectionTitle, Skeleton, T, TopBar } from '@/components/ui';
+import { success } from '@/lib/haptics';
 
 export default function Arc() {
-  const [claimed, setClaimed] = useState(false);
+  const season = useSeason();
+  const claim = useClaimChallenge();
+  const [reward, setReward] = useState<string | null>(null);
+  const s = season.data;
+  if (season.isPending) return <Screen><Skeleton className="m-5 h-72 rounded-xl" /></Screen>;
+  if (!s) return <Screen><TopBar /><Empty mood="dodo" title="Pas d’arc en cours" text="Le prochain arc saisonnier arrive bientôt." /></Screen>;
   return (
-    <Screen
-      bg="bg-primary"
-      header={claimed ? <Confetti count={24} delay={0} /> : undefined}
-      contentClassName="gap-2.5 bg-background px-0 pt-0"
-    >
-      <StatusBarOn surface="brand" />
-      <View className="rounded-b-xl border-b-[6px] border-primary-depth bg-primary">
-        <View className="min-h-11 flex-row items-center px-2">
-          <IconButton
-            icon="arrow-left"
-            label="Retour"
-            href="/feed"
-            iconClassName="text-on-primary"
-          />
-          <View className="flex-1" />
-          <Badge tone="official" icon="timer" className="mr-2">
-            {season.remaining}
-          </Badge>
-        </View>
-        <View className="flex-row items-center gap-3.5 px-5 pb-5">
-          <View className="h-[72px] w-[72px] items-center justify-center rounded-xl bg-primary-depth">
-            <Icon name="ghost" size={40} className="text-on-primary" />
-          </View>
-          <View className="flex-1 gap-1.5">
-            <T variant="label" className="tracking-[0.8px] text-on-primary opacity-85">
-              ARC DE SAISON
-            </T>
-            <T variant="title-2" accessibilityRole="header" className="text-on-primary">
-              {season.name}
-            </T>
-            <Bar value={40} variant="exp" label="Défis terminés" />
-            <T variant="caption" className="text-on-primary opacity-90">
-              2 défis sur 5 terminés
-            </T>
+    <Screen onRefresh={() => season.refetch()}>
+      <JpMark text="シーズン" />
+      <TopBar title="Arc de saison" />
+      <View className="gap-5 px-4 pt-3">
+        <View className="overflow-hidden rounded-xl bg-night p-5">
+          <Text className="absolute -bottom-6 -right-2 font-jp text-[110px] text-white/5">妖怪</Text>
+          <T variant="overline" className="text-[#D6D0F9]">Arc en cours · J-{s.daysLeft}</T>
+          <T variant="title" className="mt-1.5 text-white">{s.name}</T>
+          {s.hashtag && <T weight="bold" className="mt-1 text-body-sm text-[#B79CFF]">{s.hashtag}</T>}
+          <Progress value={s.elapsed} tone="white" className="mt-4" />
+          <View className="mt-4 flex-row items-center gap-3 rounded-lg bg-white/10 p-3">
+            <Icon name="crown" size={24} weight="fill" color="#B79CFF" />
+            <View className="flex-1"><T weight="bold" className="text-[11px] uppercase text-[#D6D0F9]">Récompense finale</T><T variant="body-sm" className="text-white">{s.finalReward}</T></View>
           </View>
         </View>
+        <SectionTitle right={<T weight="bold" className="text-[13px] text-primary-strong">{s.completed}/{s.challenges.length}</T>}>Défis</SectionTitle>
+        {s.challenges.map((c) => (
+          <Glass key={c.id} className="flex-row items-center gap-3.5 p-4">
+            <View className={cx('h-12 w-12 items-center justify-center rounded-[16px]', c.completed ? 'bg-primary' : 'bg-primary-soft')}>
+              <Icon name={c.claimed ? 'check' : c.icon} size={24} weight={c.completed ? 'bold' : 'regular'} className={c.completed ? 'text-white' : 'text-primary-strong'} />
+            </View>
+            <View className="flex-1">
+              <T weight="bold" className="text-[14.5px]">{c.label}</T>
+              <T variant="caption" className="mt-0.5 text-ink-muted">+{c.reward.exp} EXP{c.reward.label ? ` · ${c.reward.label}` : ''}</T>
+              {!c.completed && <Progress value={c.progress / c.target} className="mt-2 h-1.5" />}
+            </View>
+            {c.completed && !c.claimed ? (
+              <Button size="sm" onPress={() => claim.mutate(c.id, { onSuccess: (r) => { success(); setReward(`+${r.exp} EXP${r.label ? ` · ${r.label}` : ''}`); } })}>Récupérer</Button>
+            ) : (
+              <T weight="bold" className="text-[13px] text-ink-muted">{c.claimed ? 'Récupéré' : `${c.progress}/${c.target}`}</T>
+            )}
+          </Glass>
+        ))}
       </View>
-      <View className="gap-2.5 px-4 pt-1.5">
-        <SectionTitle>Défis</SectionTitle>
-        {season.challenges.map((c) => {
-          const complete = c.done >= c.total;
-          return (
-            <Card key={c.label} tight>
-              <View className="flex-row items-center gap-2.5">
-                <Icon name={icons[c.icon]!} className={iconTone[c.tone]} />
-                <T variant="body-sm" weight={800} className="flex-1">
-                  {c.label}
-                </T>
-                {complete ? (
-                  claimed ? (
-                    <Animate name="pop">
-                      <Badge tone="success" icon="check">
-                        {c.reward}
-                      </Badge>
-                    </Animate>
-                  ) : (
-                    <Button
-                      variant="gold"
-                      size="sm"
-                      onPress={() => {
-                        setClaimed(true);
-                        haptic('success');
-                      }}
-                    >
-                      Récupérer
-                    </Button>
-                  )
-                ) : (
-                  <T variant="caption" className="text-ink-muted tabular-nums">
-                    {c.done} / {c.total}
-                  </T>
-                )}
-              </View>
-              <Bar
-                value={(c.done / c.total) * 100}
-                variant={complete ? 'watch' : barVariant[c.tone]}
-                size="thin"
-                label={c.label}
-              />
-              {!complete && c.reward && (
-                <T variant="caption" className="text-gold-ink">
-                  {c.reward}
-                </T>
-              )}
-            </Card>
-          );
-        })}
-        <Card variant="gold" tight row>
-          <Icon name="gift" size={28} className="text-gold-ink" />
-          <View className="flex-1 gap-1">
-            <T variant="body-sm" weight={800}>
-              Récompense finale
-            </T>
-            <T variant="caption" className="text-gold-ink">
-              {season.finalReward}
-            </T>
-          </View>
-        </Card>
-      </View>
+      <Modal transparent visible={!!reward} animationType="fade" onRequestClose={() => setReward(null)}>
+        <Pressable onPress={() => setReward(null)} className="flex-1 items-center justify-center bg-[rgba(17,19,60,0.4)] p-6">
+          <Animated.View entering={ZoomIn.springify()} className="w-full max-w-xs items-center gap-2 rounded-xl bg-surface p-6">
+            <Kami mood="joie" size={130} />
+            <T variant="title">Récompense !</T>
+            <T weight="bold" className="text-primary-strong">{reward}</T>
+            <Button block className="mt-2" onPress={() => setReward(null)}>Super</Button>
+          </Animated.View>
+        </Pressable>
+      </Modal>
     </Screen>
   );
 }

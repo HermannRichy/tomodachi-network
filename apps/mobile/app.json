@@ -8,7 +8,13 @@
     "scheme": "tomodachi",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "bundleIdentifier": "bj.tomodachi.app"
+      "bundleIdentifier": "bj.tomodachi.app",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSMotionUsageDescription": "Tomodachi utilise les mouvements du téléphone pour faire briller les cartes holographiques et secouer l’omikuji.",
+        "NSPhotoLibraryUsageDescription": "Tomodachi a besoin de tes photos pour les publier.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +24,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "bj.tomodachi.app"
+      "package": "bj.tomodachi.app",
+      "permissions": []
     },
     "web": {
       "output": "static",
@@ -37,11 +44,33 @@
             "image": "./assets/images/splash-icon.png"
           }
         }
-      ]
+      ],
+      "expo-secure-store",
+      "expo-web-browser",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Tomodachi a besoin de tes photos pour les publier.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "Tomodachi utilise les mouvements du téléphone pour faire briller les cartes holographiques et secouer l’omikuji."
+        }
+      ],
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "description": "Le réseau social des otakus.",
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
+    "extra": {}
   }
 }

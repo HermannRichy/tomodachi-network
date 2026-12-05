@@ -1,67 +1,66 @@
 import '../global.css';
-
-import {
-  Nunito_600SemiBold,
-  Nunito_700Bold,
-  Nunito_800ExtraBold,
-  Nunito_900Black,
-  useFonts,
-} from '@expo-google-fonts/nunito';
-import { Stack } from 'expo-router';
+import { PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans';
+import { Unbounded_500Medium, Unbounded_600SemiBold, Unbounded_700Bold } from '@expo-google-fonts/unbounded';
+import { ZenKakuGothicNew_700Bold } from '@expo-google-fonts/zen-kaku-gothic-new';
+import { useFonts } from 'expo-font';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { restoreTheme, useTokens } from '@/components/theme';
+import { View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useIdle, VeilleScreen } from '@/components/glass';
+import { GooNav } from '@/components/nav';
+import { Providers } from '@/lib/providers';
+import { restoreTheme, useTheme, useTokens } from '@/lib/theme';
 
-SplashScreen.preventAutoHideAsync();
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+function Shell() {
+  const theme = useTheme();
+  const t = useTokens();
+  const path = usePathname();
+  const idle = useIdle();
+  const sleepy = !['/', '/bienvenue', '/connexion', '/inscription', '/watch-party', '/appel', '/live'].some((p) => (p === '/' ? path === '/' : path.startsWith(p)));
+  return (
+    <View style={{ flex: 1, backgroundColor: t.background }} onStartShouldSetResponderCapture={() => { idle.poke(); return false; }}>
+      <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.background }, animation: 'slide_from_right' }}>
+        <Stack.Screen name="index" options={{ animation: 'none' }} />
+        <Stack.Screen name="publier" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="omikuji" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="signaler" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="niveau" options={{ animation: 'fade' }} />
+        <Stack.Screen name="feed" options={{ animation: 'fade' }} />
+      </Stack>
+      <GooNav />
+      {idle.asleep && sleepy && <VeilleScreen onWake={idle.wake} />}
+    </View>
+  );
+}
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
-    Nunito_600SemiBold,
-    Nunito_700Bold,
-    Nunito_800ExtraBold,
-    Nunito_900Black,
+  const [ready, setReady] = useState(false);
+  const [fonts] = useFonts({
+    Unbounded_500Medium, Unbounded_600SemiBold, Unbounded_700Bold,
+    PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold,
+    ZenKakuGothicNew_700Bold,
   });
-  const [themeReady, setThemeReady] = useState(false);
-  const tokens = useTokens();
-
   useEffect(() => {
-    restoreTheme().finally(() => setThemeReady(true));
+    restoreTheme().finally(() => setReady(true));
   }, []);
-
   useEffect(() => {
-    if (fontsLoaded && themeReady) SplashScreen.hideAsync();
-  }, [fontsLoaded, themeReady]);
-
-  if (!fontsLoaded || !themeReady) return null;
-
+    if (fonts && ready) SplashScreen.hideAsync().catch(() => {});
+  }, [fonts, ready]);
+  if (!fonts || !ready) return null;
   return (
-    <>
-      <StatusBar style="auto" />
-      <Stack
-        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: tokens.background } }}
-      >
-        <Stack.Screen
-          name="index"
-          options={{ contentStyle: { backgroundColor: tokens.primary } }}
-        />
-        <Stack.Screen name="publier" options={{ presentation: 'modal' }} />
-        <Stack.Screen
-          name="niveau"
-          options={{ presentation: 'fullScreenModal', animation: 'fade' }}
-        />
-        <Stack.Screen
-          name="signaler"
-          options={{
-            presentation: 'transparentModal',
-            animation: 'fade',
-            contentStyle: { backgroundColor: 'transparent' },
-          }}
-        />
-        <Stack.Screen name="appel-vocal" options={{ presentation: 'fullScreenModal' }} />
-        <Stack.Screen name="appel-video" options={{ presentation: 'fullScreenModal' }} />
-        <Stack.Screen name="live" options={{ presentation: 'fullScreenModal' }} />
-      </Stack>
-    </>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <Providers>
+          <Shell />
+        </Providers>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

@@ -1,89 +1,52 @@
-import { View } from 'react-native';
-import { fr, levelUp as l } from '@tomodachi/fixtures';
-import { Icon } from '@/components/icon';
-import { Animate } from '@/components/motion';
-import { RewardEffects } from '@/components/reward';
-import Animated, { FadeInDown } from 'react-native-reanimated';
-import { Screen } from '@/components/layout';
-import { StatusBarOn } from '@/components/status';
-import { Bar, Button, Card, Grid, IconButton, Kami, SectionTitle, T, Tile } from '@/components/ui';
+import { useMe } from '@tomodachi/client';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useEffect } from 'react';
+import { Text, View, useWindowDimensions } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming, ZoomIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button, Kami, Progress, T } from '@/components/ui';
+import { success } from '@/lib/haptics';
 
-export default function Niveau() {
+function Confetti({ i, height }: { i: number; height: number }) {
+  const y = useSharedValue(-40);
+  const r = useSharedValue(0);
+  useEffect(() => {
+    const d = 2600 + (i % 7) * 400;
+    y.value = withDelay((i % 9) * 140, withRepeat(withTiming(height + 40, { duration: d, easing: Easing.linear }), -1));
+    r.value = withRepeat(withTiming(540, { duration: d, easing: Easing.linear }), -1);
+  }, [i, height, y, r]);
+  const st = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }, { rotate: `${r.value}deg` }] }));
+  const s = 6 + (i % 4) * 3;
+  return <Animated.View style={[{ position: 'absolute', top: 0, left: `${(i * 37) % 100}%`, width: s, height: s * 1.6, borderRadius: 2, backgroundColor: ['#8443FF', '#D6D0F9', '#FFFFFF', '#6A2EE6'][i % 4] }, st]} />;
+}
+
+/** Montée de niveau : Kami-sama en joie, confettis, récompense. */
+export default function LevelUp() {
+  const me = useMe();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const m = me.data;
+  const lp = m?.levelProgress;
+  useEffect(() => { success(); }, []);
   return (
-    <Screen
-      bg="bg-primary"
-      header={
-        <>
-          <RewardEffects />
-          <View className="min-h-[52px] flex-row items-center justify-end px-2">
-            <IconButton icon="x" label="Fermer" href="/feed" iconClassName="text-on-primary" />
-          </View>
-        </>
-      }
-      contentClassName="gap-5 px-6 pb-10 pt-0"
-    >
-      <StatusBarOn surface="brand" />
-      <View className="flex-1 items-center justify-center gap-2">
-        <View
-          className="flex-row items-center gap-2"
-          importantForAccessibility="no-hide-descendants"
-        >
-          <Icon name="sparkle" size={20} className="text-gold" />
-          <Icon name="star" fill size={32} className="text-gold" />
-          <Icon name="sparkle" size={20} className="text-gold" />
+    <View className="flex-1 items-center px-6">
+      <LinearGradient colors={['#8443FF', '#2C1F7A', '#11133C']} style={{ position: 'absolute', inset: 0 }} />
+      {Array.from({ length: 28 }, (_, i) => <Confetti key={i} i={i} height={height} />)}
+      <Text className="font-jp text-[18px] tracking-[6px] text-[#D6D0F9]" style={{ marginTop: insets.top + 50 }}>レベルアップ</Text>
+      <Animated.View entering={ZoomIn.springify().damping(8)}><Kami mood="joie" size={210} /></Animated.View>
+      <T variant="overline" className="text-[#D6D0F9]">Niveau atteint</T>
+      <Text className="font-display-bold text-[96px] leading-[104px] text-white" style={{ textShadowColor: 'rgba(132,67,255,.8)', textShadowRadius: 30 }}>{m?.level ?? '…'}</Text>
+      <T className="mt-3 max-w-xs text-center text-[#E9E6FF]">Kami-sama t’offre 50 pièces.{(m?.level ?? 0) >= 10 ? ' Tu peux fonder une guild et devenir senpai.' : ''}</T>
+      {lp && (
+        <View className="mt-6 w-full max-w-xs">
+          <Progress value={lp.current / lp.needed} tone="white" />
+          <T variant="caption" className="mt-2 text-center text-[#D6D0F9]">{lp.current} / {lp.needed} EXP vers le niveau {lp.level + 1}</T>
         </View>
-        <Animate name="pop" duration={520}>
-          <Kami size={170} mood="joie" label="Kami-sama te félicite" />
-        </Animate>
-        <T variant="label" className="tracking-[1px] text-on-primary opacity-85">
-          NIVEAU SUPÉRIEUR
-        </T>
-        <Animate name="pop" delay={250} duration={520}>
-          <T variant="hero" accessibilityRole="header" className="text-on-primary">
-            {l.level}
-          </T>
-        </Animate>
-        <T variant="title-3" className="text-on-primary">
-          {l.rank}
-        </T>
-        <View className="mt-2 w-full gap-1.5">
-          <Bar
-            value={(l.exp / l.expNext) * 100}
-            variant="exp"
-            size="thick"
-            label="Progression vers le niveau 14"
-          />
-          <View className="flex-row justify-between">
-            <T variant="caption" className="text-on-primary opacity-90 tabular-nums">
-              {l.exp} / {fr(l.expNext)} EXP
-            </T>
-            <T variant="caption" className="text-on-primary opacity-90">
-              Niveau {l.level + 1}
-            </T>
-          </View>
-        </View>
+      )}
+      <View className="mt-auto w-full gap-2.5" style={{ paddingBottom: insets.bottom + 28 }}>
+        <Button variant="white" size="lg" href="/profil">Voir ma carte</Button>
+        <Button variant="ghost" size="lg" href="/feed" className="bg-white/10">Continuer</Button>
       </View>
-      <Card>
-        <SectionTitle>Récompenses</SectionTitle>
-        {l.rewards.map((r, i) => (
-          <Animated.View key={r.label} entering={FadeInDown.delay(700 + i * 120).duration(320)}>
-            <View className="flex-row items-center gap-2.5">
-              <Tile icon={r.icon} tone={r.tone} size={40} />
-              <T variant="body-sm" weight={800} className="flex-1">
-                {r.label}
-              </T>
-            </View>
-          </Animated.View>
-        ))}
-      </Card>
-      <Grid cols={2} gap="gap-2.5">
-        <Button variant="secondary" icon="share-network" block>
-          Partager
-        </Button>
-        <Button href="/feed" variant="gold" block>
-          Continuer
-        </Button>
-      </Grid>
-    </Screen>
+    </View>
   );
 }

@@ -1,109 +1,45 @@
+import { users } from '@tomodachi/fixtures';
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { TextInput, View } from 'react-native';
-import { fr, liveChat, members } from '@tomodachi/fixtures';
+import { Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Icon } from '@/components/icon';
-import { Floaters, useFloaters } from '@/components/motion';
-import { Screen } from '@/components/layout';
-import { StatusBarOn } from '@/components/status';
-import { useTokens } from '@/components/theme';
-import { Avatar, Badge, Button, IconButton, T, Touch } from '@/components/ui';
+import { Avatar, IconButton, Img, Kami, Pill, T } from '@/components/ui';
+import { thump } from '@/lib/haptics';
 
-const nameTone = {
-  1: 'text-avatar-1',
-  2: 'text-avatar-2',
-  3: 'text-avatar-3',
-  4: 'text-avatar-4',
-  5: 'text-avatar-5',
-  6: 'text-avatar-6',
-} as const;
+const chat = [
+  { u: users.aiko, t: 'Trop beau ce dessin !' },
+  { u: users.kofi, t: 'Tu fais le décor comment ?' },
+  { u: users.yuna, t: 'SUGOI' },
+];
 
+/** Live d'un nakama (dessin, cosplay, discussion) : la vidéo passera par LiveKit. */
 export default function Live() {
-  const [likes, setLikes] = useState(1204);
-  const hearts = useFloaters();
-  const tokens = useTokens();
-  const s = members.sora;
+  const insets = useSafeAreaInsets();
+  const [likes, setLikes] = useState(0);
   return (
-    <Screen bg="bg-media-live" scroll={false} contentClassName="p-0">
-      <StatusBarOn surface="media" />
-      <View
-        className="absolute inset-0 items-center justify-center gap-2.5"
-        accessibilityLabel={`Live de ${s.name}`}
-      >
-        <Icon name="palette" size={40} className="text-on-media-muted" />
-        <T variant="caption" className="text-on-media-muted">
-          [Flux live · {s.name} dessine en direct]
-        </T>
+    <View className="flex-1 bg-[#11133C]">
+      <Img src="asset:crepuscule" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
+      <LinearGradient colors={['rgba(17,19,60,.6)', 'transparent', 'transparent', 'rgba(17,19,60,.9)']} locations={[0, 0.3, 0.55, 1]} style={{ position: 'absolute', inset: 0 }} />
+      <View className="flex-row items-center gap-3 px-4" style={{ paddingTop: insets.top + 8 }}>
+        <Avatar src={users.aiko.avatarUrl} size={42} ring />
+        <View className="flex-1"><T weight="bold" className="text-white">Aïko</T><T variant="caption" className="text-[#D6D0F9]">Fan art en direct</T></View>
+        <Pill tone="primary">LIVE</Pill>
+        <View className="flex-row items-center gap-1 rounded-pill border border-white/40 bg-white/20 px-2.5 py-1"><Icon name="eye" size={14} color="#fff" /><T weight="bold" className="text-[12px] text-white">312</T></View>
+        <IconButton icon="x" label="Quitter le live" variant="light" size={40} onPress={() => router.back()} />
       </View>
-      <View className="flex-row items-center gap-2 px-4 pt-3">
-        <Touch
-          href={`/membre/${s.username}`}
-          role="link"
-          label={`Profil de ${s.name}`}
-          className="flex-row items-center gap-2 rounded-pill bg-scrim/40 py-1 pl-1 pr-3"
-        >
-          <Avatar initial={s.initial} tone={s.tone} size="s" />
-          <View>
-            <T variant="body-sm" weight={800} className="text-on-media">
-              {s.name}
-            </T>
-            <T variant="caption" className="text-on-media-muted">
-              Fan art live
-            </T>
-          </View>
-        </Touch>
-        <Badge tone="hang">EN DIRECT</Badge>
-        <Badge tone="dark" icon="eye">
-          312
-        </Badge>
-        <View className="flex-1" />
-        <IconButton
-          icon="x"
-          label="Quitter le live"
-          href="/guild"
-          className="rounded-pill bg-scrim/40"
-          iconClassName="text-on-media"
-        />
-      </View>
-      <View className="flex-1" />
-      <View className="max-w-[280px] gap-2 px-4" accessibilityLiveRegion="polite">
-        {liveChat.map((m) => (
-          <View key={m.text} className="self-start rounded-md bg-scrim/40 px-3 py-1.5">
-            <T variant="body-sm" className="text-on-media">
-              <T variant="body-sm" weight={800} className={nameTone[m.tone]}>
-                {m.name}
-              </T>{' '}
-              {m.text}
-            </T>
-          </View>
-        ))}
-      </View>
-      <View className="flex-row items-center gap-2 px-4 pb-11 pt-3">
-        <View className="min-h-[46px] flex-1 flex-row items-center rounded-md border-2 border-on-media/25 bg-scrim/40 px-3.5">
-          <TextInput
-            placeholder="Commenter"
-            accessibilityLabel="Commenter le live"
-            placeholderTextColor={tokens.onMediaMuted}
-            className="flex-1 py-0 font-nunito text-body text-on-media"
-          />
+      <View className="mt-auto flex-row items-end gap-3 px-4" style={{ paddingBottom: insets.bottom + 20 }}>
+        <View className="flex-1 gap-2">
+          {chat.map((m, i) => <View key={i} className="flex-row items-center gap-2"><Avatar src={m.u.avatarUrl} size={28} /><T className="flex-1 text-[13.5px] text-white"><T weight="bold" className="text-[13.5px] text-white">{m.u.displayName}</T> {m.t}</T></View>)}
+          <View className="mt-1 h-11 justify-center rounded-pill border border-white/40 bg-white/20 px-4"><T variant="body-sm" className="text-white/70">Écris un message…</T></View>
         </View>
-        <Button variant="gold" size="round-sm" icon="gift" label="Offrir des pièces" />
-        <View>
-          <Floaters items={hearts.items}>
-            <Icon name="heart" fill size={26} className="text-sakura" />
-          </Floaters>
-          <Button
-            variant="sakura"
-            size="round-sm"
-            icon="heart"
-            iconFill
-            label={`Envoyer un cœur, ${fr(likes)}`}
-            onPress={() => {
-              setLikes(likes + 1);
-              hearts.push();
-            }}
-          />
+        <View className="items-center gap-3">
+          <Kami mood="joie" size={64} />
+          <Pressable onPress={() => { thump(); setLikes(likes + 1); }} accessibilityLabel="Envoyer un Sugoi" className="h-14 w-14 items-center justify-center rounded-full bg-[#8443FF]"><Icon name="sparkle" size={26} weight="fill" color="#fff" /></Pressable>
+          <T weight="bold" className="text-[12px] text-white">{likes}</T>
         </View>
       </View>
-    </Screen>
+    </View>
   );
 }

@@ -13,7 +13,8 @@ pnpm workspaces + Turborepo. Node 22, pnpm 10.
 | `apps/backend` | API NestJS 12 (ESM), Prisma 7 + PostgreSQL, Redis, Better Auth, socket.io. Voir `apps/backend/README.md` |
 | `packages/design-tokens` | Source de vérité du design system : `tokens.json` → CSS web, preset NativeWind, constantes TS |
 | `packages/types` | Schémas Zod et types partagés entre API, web et mobile |
-| `packages/fixtures` | Données d'exemple des maquettes, affichées par le web et le mobile en attendant l'API |
+| `packages/fixtures` | Données de démo V3 (photos libres de droits dans `assets/`, images notées `asset:<nom>`) |
+| `packages/client` | Client de l'API partagé web/mobile : contrat `TomoApi`, implémentation HTTP et démo (en mémoire), hooks React Query, socket.io, formatages |
 | `packages/config` | `tsconfig.base.json` partagé |
 | `infra/docker` | `docker-compose.yml` de développement (PostgreSQL 17, Redis 7) |
 | `infra/prod` | Production sur la VM Oracle : compose (API, PostgreSQL, Redis, Caddy), `.env.example`, sauvegardes, guide `README.md` |
@@ -57,27 +58,29 @@ Dans `apps/mobile`, ajouter une dépendance avec `npx expo install <paquet>` pou
 - Hébergement : VM Oracle Cloud Always Free (API, PostgreSQL, Redis) derrière Cloudflare ; web sur Vercel ; mobile sur les stores via EAS.
 - Feed : chronologique d'abord, puis score d'engagement avec décroissance, puis personnalisation par animes.
 
-## Design system
+## Design system (V3)
 
-Ne jamais coder une couleur, un rayon ou une taille de texte en dur : utiliser les classes issues de `packages/design-tokens`.
+Ne jamais coder une couleur, un rayon ou une taille de texte en dur : utiliser les classes issues de `packages/design-tokens` (`tokens.json` → `pnpm tokens`).
 
-- Couleurs : `primary` (indigo, marque), `sakura` (guilds, watch party, réactions), `gold` (EXP, niveaux, récompenses), `success`, `danger` (erreurs et modération seulement), `slime` (mascotte seulement). Chaque couleur a `-depth` (relief), `-soft` (fond teinté), `-ink` (texte sur le fond teinté) et `on-` (texte sur la couleur pleine). Neutres : `background`, `surface`, `surface-sunken`, `border`, `border-depth`, `ink`, `ink-muted`.
-- Relief marqué façon Duolingo : bord inférieur plus foncé de 4 px (`border-b-4 border-b-<couleur>-depth`), le bouton descend de 4 px à l'appui. Pas d'ombres portées.
-- Police unique Nunito (600 à 900). Web : `font-black`… Mobile : `font-nunito`, `font-nunito-bold`, `font-nunito-extrabold`, `font-nunito-black`.
-- Styles de texte : `text-display`, `text-title-1`, `text-title-2`, `text-title-3`, `text-body`, `text-body-sm`, `text-button`, `text-label`, `text-caption`.
-- Rayons : `rounded-sm` 8, `rounded-md` 14, `rounded-lg` 18 (cartes, boutons), `rounded-xl` 28, `rounded-pill`.
-- Icônes Phosphor, graisse Bold ; Fill pour l'onglet actif. Pas d'émoji dans l'interface.
-- Clair et sombre obligatoires, cibles tactiles de 44 px minimum, contraste 4,5:1.
-- Mascotte V3 : Kami-sama, slime 3D mat (dégradé lavande vers violet, yeux nuit dégradée, auréole blanche, sans ailes), incarne l'administration. Rendu en calques WebP (ombre, corps, clignement, auréole) dans `packages/design-tokens/assets/kami/`, copiés dans `apps/web/public/kami/` et `apps/mobile/assets/images/kami/` ; composant `<Kami mood>` avec les humeurs `base`, `joie`, `clin`, `question`, `surpris`, `agace`, `dodo` (symboles sculptés dans le corps). Favicon : Kami-sama de face. Icône de l'app : Kami-sama qui surgit en diagonale du coin bas droit et regarde vers le centre. Écran de démarrage mobile : Kami-sama animé.
-- Couleurs fixes (identiques dans les deux thèmes) : `avatar-1…6` (+ `-ink`), `poster-1…6` (affiches et emblèmes de guild), `media`, `media-video`, `media-live`, `on-media`, `hang`, `discord`, `scrim` (avec opacité). Style de texte `text-hero` pour les chiffres géants.
+- Palette stricte, règle 60/30/10 : violet `#8443FF` (`primary`, `primary-strong`, `primary-soft`), nuit `#11133C` (`night`, `ink`), lilas `#D6D0F9` (`lilac`), blanc. Neutres : `background`, `surface`, `line`, `ink-muted`. `danger` seulement pour les erreurs et la modération. Pas d'autre teinte.
+- Clair par défaut ; sombre seulement si choisi dans Paramètres (web : `localStorage` `tomo-theme` + classe `.dark` ; mobile : AsyncStorage + `Appearance`).
+- Liquid glass : cartes en verre (web : utilitaire `glass`, `backdrop-filter` + liseré ; mobile : `<Glass>`, `blur` pour les barres). Taches floues derrière (`<Blobs>`). Boutons-lentilles sur les photos : `<Lens>` (web : réfraction SVG sur Chromium ; iOS 26 : `expo-glass-effect`).
+- Polices : Unbounded pour les titres (`font-display`), Plus Jakarta Sans pour le texte, Zen Kaku Gothic New pour le japonais (`font-jp`). Web : `@fontsource` ; mobile : `@expo-google-fonts` (`font-text`, `font-text-semibold`, `font-text-bold`, `font-display`, `font-display-bold`).
+- Styles de texte : `text-display`, `text-title`, `text-heading`, `text-body`, `text-body-sm`, `text-label`, `text-caption`, `text-overline`. Rayons : `rounded-sm` 12, `md` 16, `lg` 22, `xl` 28, `2xl` 32, `pill`. Boutons en pilule.
+- `cx()` (tailwind-merge) connaît les styles de texte et les couleurs du design system : ne pas le remplacer par un `twMerge` nu.
+- Icônes Phosphor (Regular, Fill pour l'actif). Pas d'émoji dans l'interface. Mot japonais vertical en marge de chaque écran (`<JpMark>`).
+- Mascotte : Kami-sama, slime 3D mat (dégradé lavande vers violet, yeux nuit dégradée, auréole blanche, sans ailes ni membres), incarne l'administration. Calques WebP dans `packages/design-tokens/assets/kami/` (copiés dans `apps/web/public/kami/` et `apps/mobile/assets/images/kami/`), composant `<Kami mood>` : `base`, `joie`, `clin`, `question`, `surpris`, `agace`, `dodo` (symboles sculptés dans le corps). Elle sert aussi de stickers dans la messagerie. Favicon : Kami-sama de face ; icône de l'app : Kami-sama qui surgit en diagonale du coin bas droit ; écran de démarrage : Kami-sama animé.
+- Badges sculptés en 3D : `packages/design-tokens/assets/badges/*.webp` (`etoile`, `coeur`, `bouclier`, `flamme`, `couronne`, `torii`).
+- Clair et sombre obligatoires, cibles tactiles de 44 px minimum, contraste 4,5:1, « réduire les animations » respecté.
 
-## Interfaces
+## Interfaces (V3)
 
-- Les 40 écrans existent sur le web et le mobile avec les mêmes routes : `/feed`, `/publication/[id]`, `/membre/[username]`, `/anime/[id]`, `/conversation/[id]`, `/guild`, `/arc`, `/quiz`… Le splash (`/` sur mobile) n'existe que sur mobile ; sur le web, `/` est l'écran Bienvenue.
-- Web : composants dans `apps/web/src/components` (`ui.tsx`, `client.tsx`, `nav.tsx`). Groupes de routes `(auth)` colonne centrée, `(app)` barre latérale sur ordinateur et onglets en bas sur mobile, `(immersif)` plein écran. Thème mémorisé dans `localStorage` (`tomo-theme`). PWA : `app/manifest.ts`, icônes dans `public/icons`, service worker `public/sw.js` (page `/hors-ligne`, actif en production seulement ; changer `CACHE` pour forcer une mise à jour).
-- Mobile : composants dans `apps/mobile/src/components`. Tout texte passe par `<T variant weight>` (le texte n'hérite pas de la couleur en React Native), les icônes par `<Icon name className="text-…">`, les écrans par `<Screen>`. Thème forcé via `Appearance` et mémorisé avec AsyncStorage. NativeWind en `inlineRem: 16`.
-- Animations : Kami-sama est animé en calques (`packages/design-tokens/src/kami.ts` : `kamiLayers(mood)` et les durées `motion`). Web : images clés dans `globals.css` (`animate-pop`, `animate-enter`, `animate-shake`, `animate-bar`…) et `components/motion.tsx` (confettis, éclats, éléments qui s'envolent, vibration Android). Mobile : Reanimated 4 (animations CSS et `entering`) et expo-haptics dans `components/motion.tsx`. Toujours respecter « réduire les animations » (géré par `globals.css` et `useReducedMotion`). Pas de `className` sur un `Animated.View` : l'envelopper dans une `View`.
-- `cx()` fusionne les classes avec tailwind-merge : le `className` passé à un composant l'emporte sur son style par défaut.
+- Mêmes routes sur le web et le mobile : `/feed`, `/explorer`, `/messages`, `/conversation/[id]`, `/notifications`, `/guild`, `/guilds`, `/guerre-guilds`, `/arc`, `/profil`, `/membre/[username]`, `/publication/[id]`, `/anime/[id]`, `/publier`, `/watchlist`, `/radar`, `/badges`, `/omikuji`, `/cartes`, `/boutique`, `/senpai`, `/quiz`, `/watch-party`, `/watch-party/[id]`, `/isekai` (onboarding en 3 chapitres), `/parametres`… Mobile : `/` = démarrage animé puis `/bienvenue` ; web : `/` = Bienvenue.
+- Navigation : un seul bouton-goutte en bas à droite qui se divise en gouttelettes de slime le long d'un arc (web : GSAP + filtre SVG goo ; mobile : Skia + Reanimated). Sur ordinateur, barre latérale en verre et colonne de droite (omikuji, tendances).
+- Signatures : planches de manga (`layout: 'manga'`), versus (vote, barre de résultat), impact frames et vibration sur les réactions, un seul bouton Sugoi avec picker Sugoi/Kawaii/Nani/Bof à l'appui long, spoilers verrouillés par épisode (maintenir pour révéler, détection pendant la rédaction), carte de joueur holographique (souris, gyroscope), Kami-sama qui surgit du bord et s'endort après 2 min, rafraîchir en étirant Kami-sama, omikuji quotidien (secouer le téléphone), radar nakama, réactions horodatées avec carte de chaleur, watch party = minuteur commun + danmaku (aucune vidéo, droits).
+- Données : sans `NEXT_PUBLIC_API_URL` (web) ou `EXPO_PUBLIC_API_URL` (mobile), l'app tourne en mode démo (`createDemoApi`). Sinon `createHttpApi` : cookie de session sur le web, jeton Bearer (cookie Better Auth gardé dans SecureStore) sur le mobile.
+- Web : Next.js 16.5 (Turbopack). Composants dans `apps/web/src/components`, groupes `(auth)`, `(app)`, `(immersif)`. `next.config.ts` force une seule copie de React et React Query (alias). PWA : `app/manifest.ts`, `public/sw.js` (changer `CACHE` pour forcer une mise à jour).
+- Mobile : Expo SDK 57, Expo Router (`src/app`), NativeWind 4 (`inlineRem: 16`). Tout texte passe par `<T variant weight>`, les icônes par `<Icon className="text-…">`, les écrans par `<Screen>`. Modules compatibles Expo Go uniquement. Tests via EAS Update dans Expo Go (`runtimeVersion` = version du SDK).
 
 ## Vocabulaire du produit
 

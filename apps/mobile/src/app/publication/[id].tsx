@@ -1,172 +1,88 @@
-import { useLocalSearchParams } from 'expo-router';
-import { TextInput, View } from 'react-native';
-import {
-  comments,
-  className as playerClassName,
-  me,
-  post as getPost,
-  type Comment,
-  posts,
-} from '@tomodachi/fixtures';
+import { classLabel, timeAgo, useComment, useComments, useLikeComment, useMe, usePost } from '@tomodachi/client';
+import type { CommentView } from '@tomodachi/types';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Screen } from '@/components/glass';
 import { Icon } from '@/components/icon';
-import { BottomBar, Screen } from '@/components/layout';
-import { SugoiButton } from '@/components/post';
-import { useTokens } from '@/components/theme';
-import {
-  AppBar,
-  AppBarTitle,
-  Avatar,
-  Badge,
-  Button,
-  Chip,
-  Divider,
-  IconButton,
-  T,
-  Touch,
-  cx,
-} from '@/components/ui';
+import { PostCard, RichText } from '@/components/post';
+import { Avatar, cx, Empty, IconButton, JpMark, SectionTitle, Skeleton, T, Tabs, TopBar } from '@/components/ui';
+import { tap } from '@/lib/haptics';
+import { useTokens } from '@/lib/theme';
 
-function CommentItem({ c, small }: { c: Comment; small?: boolean }) {
+function Comment({ c, postId, onReply, depth = 0 }: { c: CommentView; postId: string; onReply: (c: CommentView) => void; depth?: number }) {
+  const like = useLikeComment(postId);
+  const [open, setOpen] = useState(depth === 0);
   return (
-    <View className={cx('flex-row items-start gap-2.5', small && 'pt-1.5')}>
-      <Avatar initial={c.author.initial} tone={c.author.tone} size={small ? 'xs' : 's'} />
-      <View className="flex-1 gap-1">
-        <View className="flex-row items-center gap-1.5">
-          <T variant="body-sm" weight={800}>
-            {c.author.name}
-          </T>
-          {c.badge && <Badge tone="primary">{c.badge}</Badge>}
-          <T variant="caption" className="text-ink-muted">
-            {c.ago}
-          </T>
+    <View className={cx('flex-row gap-3', depth > 0 && 'mt-3')}>
+      <Pressable onPress={() => router.push(`/membre/${c.author.username}`)}><Avatar src={c.author.avatarUrl} size={depth ? 30 : 38} /></Pressable>
+      <View className="flex-1">
+        <View className={cx('rounded-[20px] rounded-tl-[4px] px-3.5 py-2.5', depth ? 'bg-primary-soft' : 'border border-line bg-surface')}>
+          <T weight="bold" className="text-[13.5px]">{c.author.displayName} <T weight="semibold" className="text-[11.5px] text-ink-muted">· {classLabel[c.author.playerClass]} niv {c.author.level}</T></T>
+          {c.deleted || c.hidden ? <T variant="body-sm" className="italic text-ink-muted">Commentaire retiré.</T> : <RichText text={c.text ?? ''} className="text-[14.5px]" />}
         </View>
-        <T variant="body-sm">{c.text}</T>
-        {c.sugoi !== undefined && (
-          <View className="flex-row gap-4">
-            <Touch
-              role="button"
-              selected={!!c.reacted}
-              label={`Sugoi, ${c.sugoi}`}
-              className="min-h-8 flex-row items-center gap-1"
-            >
-              <Icon
-                name="fire"
-                size={16}
-                fill={c.reacted}
-                className={c.reacted ? 'text-sakura' : 'text-ink-muted'}
-              />
-              <T
-                variant="caption"
-                weight={800}
-                className={c.reacted ? 'text-sakura' : 'text-ink-muted'}
-              >
-                {c.sugoi}
-              </T>
-            </Touch>
-            <Touch role="button" className="min-h-8 justify-center">
-              <T variant="caption" weight={800} className="text-ink-muted">
-                Répondre
-              </T>
-            </Touch>
-          </View>
-        )}
-        {c.replies?.map((r) => (
-          <CommentItem key={r.text} c={r} small />
-        ))}
+        <View className="mt-1 flex-row items-center gap-4 pl-2">
+          <T variant="caption" className="text-ink-muted">{timeAgo(c.createdAt)}</T>
+          <Pressable onPress={() => { tap(); like.mutate(c.id); }} className="min-h-8 flex-row items-center gap-1" hitSlop={6}>
+            <Icon name="sparkle" size={15} weight={c.likedByMe ? 'fill' : 'regular'} className={c.likedByMe ? 'text-primary' : 'text-ink-muted'} />
+            <T weight="bold" className={cx('text-[12.5px]', c.likedByMe ? 'text-primary' : 'text-ink-muted')}>Sugoi{c.sugoiCount > 0 ? ` · ${c.sugoiCount}` : ''}</T>
+          </Pressable>
+          {depth === 0 && <Pressable onPress={() => onReply(c)} hitSlop={6} className="min-h-8 justify-center"><T weight="bold" className="text-[12.5px] text-ink-muted">Répondre</T></Pressable>}
+        </View>
+        {!!c.replies?.length && (open
+          ? <View className="border-l-2 border-line pl-3">{c.replies.map((r) => <Comment key={r.id} c={r} postId={postId} onReply={onReply} depth={1} />)}</View>
+          : <Pressable onPress={() => setOpen(true)} className="mt-1 pl-2"><T weight="bold" className="text-[12.5px] text-primary-strong">Voir {c.replies.length} réponse{c.replies.length > 1 ? 's' : ''}</T></Pressable>)}
       </View>
     </View>
   );
 }
 
-// Export web statique : une page par élément connu.
-export function generateStaticParams() {
-  return posts.map((p) => ({ id: p.id }));
-}
-
 export default function Publication() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const post = getPost(id);
-  const a = post.author;
-  const tokens = useTokens();
+  const post = usePost(id);
+  const comments = useComments(id);
+  const me = useMe();
+  const send = useComment(id);
+  const insets = useSafeAreaInsets();
+  const t = useTokens();
+  const [sort, setSort] = useState<'populaires' | 'recents'>('populaires');
+  const [text, setText] = useState('');
+  const [replyTo, setReplyTo] = useState<CommentView | null>(null);
+  const list = [...(comments.data?.items ?? [])].sort((a, b) => (sort === 'recents' ? b.createdAt.localeCompare(a.createdAt) : b.sugoiCount - a.sugoiCount));
+  const submit = () => {
+    if (!text.trim()) return;
+    send.mutate({ text: text.trim(), parentId: replyTo?.id }, { onSuccess: () => { setText(''); setReplyTo(null); } });
+  };
   return (
-    <Screen
-      header={
-        <AppBar>
-          <IconButton icon="arrow-left" label="Retour" href="/feed" />
-          <AppBarTitle>Publication</AppBarTitle>
-          <IconButton icon="dots-three" label="Plus d'options" href="/signaler" />
-        </AppBar>
-      }
-      footer={
-        <BottomBar>
-          <Avatar initial={me.initial} tone={me.tone} size="s" />
-          <View className="min-h-11 flex-1 flex-row items-center gap-2.5 rounded-md bg-surface-sunken px-3.5">
-            <TextInput
-              placeholder="Écrire un commentaire"
-              accessibilityLabel="Écrire un commentaire"
-              placeholderTextColor={tokens.inkMuted}
-              className="flex-1 py-0 font-nunito text-body text-ink"
-            />
-            <Icon name="gif" size={20} className="text-ink-muted" />
-          </View>
-          <Button size="icon-sm" icon="paper-plane-right" label="Envoyer" />
-        </BottomBar>
-      }
-      contentClassName="pt-1"
-    >
-      <View className="gap-2.5">
-        <View className="flex-row items-center gap-2.5">
-          <Avatar
-            initial={a.initial}
-            tone={a.tone}
-            href={`/membre/${a.username}`}
-            label={`Profil de ${a.name}`}
-          />
-          <View className="flex-1 gap-1">
-            <View className="flex-row items-center gap-1.5">
-              <T weight={800}>{a.name}</T>
-              <Badge>
-                Niv. {a.level} · {playerClassName(a.playerClass)}
-              </Badge>
+    <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Screen bottom={110} onRefresh={() => Promise.all([post.refetch(), comments.refetch()])}>
+        <JpMark text="投稿" />
+        <TopBar title={post.data?.versus ? 'Versus' : 'Publication'} />
+        <View className="gap-5 px-4 pt-3">
+          {post.isPending ? <Skeleton className="h-80 rounded-xl" /> : post.data ? <PostCard post={post.data} detail /> : <Empty mood="question" title="Publication introuvable" text="Elle a peut-être été supprimée." />}
+          {post.data && (
+            <View className="gap-3 px-1">
+              <SectionTitle right={<View className="rounded-pill bg-primary-soft px-2.5 py-0.5"><T weight="bold" className="text-[12px] text-primary-strong">{post.data.commentCount}</T></View>}>{post.data.versus ? 'Arguments' : 'Commentaires'}</SectionTitle>
+              <Tabs items={[{ id: 'populaires', label: 'Populaires' }, { id: 'recents', label: 'Récents' }]} value={sort} onChange={setSort} />
+              {list.length === 0 && !comments.isPending ? <Empty mood="joie" title="Lance la discussion" text="Sois le premier à commenter." /> : <View className="gap-4">{list.map((c) => <Comment key={c.id} c={c} postId={id} onReply={(x) => { setReplyTo(x); setText(`@${x.author.username} `); }} />)}</View>}
             </View>
-            <T variant="caption" className="text-ink-muted">
-              {post.ago} · {post.context}
-              {post.spoiler ? ' · ép. 12' : ''}
-            </T>
-          </View>
-          <Button variant="secondary" size="sm">
-            Suivre
-          </Button>
-        </View>
-        <T>{post.text}</T>
-        <View className="flex-row flex-wrap gap-2">
-          <Badge tone="primary" icon="hash">
-            LamesDuCrépuscule
-          </Badge>
-          {post.spoiler && (
-            <Badge tone="sakura" icon="eye-slash">
-              Spoiler ép. 12
-            </Badge>
           )}
         </View>
-        <View className="flex-row gap-2">
-          <SugoiButton count={post.sugoi + 1} initial />
-          <Chip icon="bookmark-simple" onPress={() => {}} label="Enregistrer" />
-          <Chip icon="share-network" onPress={() => {}} label="Partager" />
+      </Screen>
+      <View className="absolute left-3 right-3" style={{ bottom: insets.bottom + 12 }}>
+        {replyTo && (
+          <View className="mb-1.5 flex-row items-center gap-2 rounded-pill border border-line bg-surface px-3.5 py-1.5">
+            <T variant="caption" weight="semibold" className="flex-1">Réponse à {replyTo.author.displayName}</T>
+            <Pressable onPress={() => { setReplyTo(null); setText(''); }} accessibilityLabel="Annuler la réponse"><Icon name="x" size={16} /></Pressable>
+          </View>
+        )}
+        <View className="h-[54px] flex-row items-center gap-2 rounded-pill border border-line bg-surface px-1.5" style={{ shadowColor: '#11133C', shadowOpacity: 0.12, shadowRadius: 18, elevation: 6 }}>
+          <Avatar src={me.data?.avatarUrl} size={40} />
+          <TextInput value={text} onChangeText={setText} placeholder="Écris un commentaire…" placeholderTextColor={t.inkMuted} maxLength={1000} className="flex-1 font-text text-[14.5px] text-ink" onSubmitEditing={submit} returnKeyType="send" />
+          <IconButton icon="paper-plane-right" label="Envoyer" variant="primary" size={42} weight="fill" onPress={submit} disabled={!text.trim() || send.isPending} />
         </View>
       </View>
-      <Divider />
-      <View className="flex-row items-center justify-between">
-        <T variant="title-3">{post.comments} commentaires</T>
-        <Chip icon="sliders-horizontal" small onPress={() => {}}>
-          Populaires
-        </Chip>
-      </View>
-      <View className="gap-4">
-        {comments.map((c) => (
-          <CommentItem key={c.text} c={c} />
-        ))}
-      </View>
-    </Screen>
+    </KeyboardAvoidingView>
   );
 }

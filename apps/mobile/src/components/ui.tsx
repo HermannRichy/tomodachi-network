@@ -1,1186 +1,375 @@
-// Composants du design system Tomodachi pour le mobile (NativeWind).
-// Toutes les couleurs, tailles de texte et rayons viennent des tokens : aucune valeur en dur.
-// En React Native, le texte n'hérite pas de la couleur du parent : chaque <T> porte la sienne.
-import { Link, type Href } from 'expo-router';
-import { Children, Fragment, isValidElement, useEffect, useState, type ReactNode } from 'react';
-import Animated, { cubicBezier, useReducedMotion } from 'react-native-reanimated';
-import {
-  Pressable,
-  Text,
-  TextInput,
-  View,
-  type PressableProps,
-  type TextInputProps,
-  type TextProps,
-} from 'react-native';
-import { extendTailwindMerge } from 'tailwind-merge';
-import type { Tone } from '@tomodachi/fixtures';
-import { Icon, type IconName } from './icon';
+// Composants de base du design system V3 (mobile) : texte, verre, boutons pilule, avatars, Kami-sama.
+import { Blur, Canvas, Circle, Group } from '@shopify/react-native-skia';
 import type { KamiMood } from '@tomodachi/design-tokens';
+import { BlurView } from 'expo-blur';
+import { Image, type ImageStyle } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Link, router, type Href } from 'expo-router';
+import type { ReactNode } from 'react';
+import { ActivityIndicator, Pressable, Switch, Text, TextInput, View, useWindowDimensions, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle as SvgCircle } from 'react-native-svg';
+import { extendTailwindMerge } from 'tailwind-merge';
+import { badges, src as resolve } from '@/lib/asset';
+import { tap } from '@/lib/haptics';
+import { useTheme, useTokens } from '@/lib/theme';
+import { Icon, type IconName } from './icon';
 import { KamiArt } from './kami';
-import { Animate, haptic } from './motion';
-import { useTokens } from './theme';
 
-const textSizes = [
-  'hero',
-  'display',
-  'title-1',
-  'title-2',
-  'title-3',
-  'body',
-  'body-sm',
-  'button',
-  'label',
-  'caption',
-] as const;
-const merge = extendTailwindMerge({
-  extend: {
-    classGroups: {
-      'font-size': [{ text: [...textSizes] }],
-      'font-family': [{ font: ['nunito', 'nunito-bold', 'nunito-extrabold', 'nunito-black'] }],
-    },
-    theme: { borderRadius: ['pill'] },
-  },
+
+const twMerge = extendTailwindMerge({
+  extend: { classGroups: { 'font-size': [{ text: ['display', 'title', 'heading', 'body', 'body-sm', 'label', 'caption', 'overline'] }] } },
 });
-/** Fusionne les classes : la dernière l'emporte (className passé à un composant > style par défaut). */
-export const cx = (...c: (string | false | null | undefined)[]) =>
-  merge(c.filter(Boolean).join(' '));
+export const cx = (...c: (string | false | null | undefined)[]) => twMerge(c.filter(Boolean).join(' '));
 
-// Texte
+/* ------------------------------------------------------------------ Texte */
 
-type Variant = (typeof textSizes)[number];
-type Weight = 600 | 700 | 800 | 900;
-const defaultWeight: Record<Variant, Weight> = {
-  hero: 900,
-  display: 900,
-  'title-1': 900,
-  'title-2': 800,
-  'title-3': 800,
-  body: 600,
-  'body-sm': 600,
-  button: 800,
-  label: 800,
-  caption: 700,
-};
-const family: Record<Weight, string> = {
-  600: 'font-nunito',
-  700: 'font-nunito-bold',
-  800: 'font-nunito-extrabold',
-  900: 'font-nunito-black',
-};
-const sizeClass: Record<Variant, string> = {
-  hero: 'text-hero',
-  display: 'text-display',
-  'title-1': 'text-title-1',
-  'title-2': 'text-title-2',
-  'title-3': 'text-title-3',
+type Variant = 'display' | 'title' | 'heading' | 'body' | 'body-sm' | 'label' | 'caption' | 'overline' | 'jp';
+type Weight = 'regular' | 'medium' | 'semibold' | 'bold';
+const variantClass: Record<Variant, string> = {
+  display: 'font-display text-display',
+  title: 'font-display text-title',
+  heading: 'font-display text-heading',
   body: 'text-body',
   'body-sm': 'text-body-sm',
-  button: 'text-button',
-  label: 'text-label',
+  label: 'text-label font-text-bold',
   caption: 'text-caption',
+  overline: 'text-overline font-text-bold uppercase tracking-[1px]',
+  jp: 'font-jp',
 };
+const weightClass: Record<Weight, string> = { regular: 'font-text-regular', medium: 'font-text', semibold: 'font-text-semibold', bold: 'font-text-bold' };
 
-export function T({
-  variant = 'body',
-  weight,
-  className,
-  ...props
-}: TextProps & { variant?: Variant; weight?: Weight; className?: string }) {
+/** Tout texte passe par <T> (en React Native, la couleur ne s'hérite pas). */
+export function T({ variant = 'body', weight, className, children, numberOfLines, style }: { variant?: Variant; weight?: Weight; className?: string; children: ReactNode; numberOfLines?: number; style?: object }) {
+  const display = variant === 'display' || variant === 'title' || variant === 'heading' || variant === 'jp';
+  const fam = display ? '' : weight ? weightClass[weight] : variant === 'label' || variant === 'overline' ? '' : 'font-text';
   return (
-    <Text
-      {...props}
-      className={cx(
-        'text-ink',
-        sizeClass[variant],
-        family[weight ?? defaultWeight[variant]],
-        className,
-      )}
-    />
-  );
-}
-
-// Boutons à relief : bord inférieur de 4 px, le bouton descend à l'appui.
-
-const buttonVariants = {
-  primary: ['bg-primary border-b-4 border-primary-depth', 'text-on-primary'],
-  sakura: ['bg-sakura border-b-4 border-sakura-depth', 'text-on-sakura'],
-  gold: ['bg-gold border-b-4 border-gold-depth', 'text-on-gold'],
-  danger: ['bg-danger border-b-4 border-danger-depth', 'text-on-danger'],
-  secondary: ['bg-surface border-2 border-b-4 border-border border-b-border-depth', 'text-primary'],
-  'secondary-danger': [
-    'bg-surface border-2 border-b-4 border-border border-b-border-depth',
-    'text-danger',
-  ],
-  ghost: ['bg-transparent min-h-11 px-3', 'text-primary'],
-  discord: ['bg-discord border-b-4 border-discord-depth', 'text-on-media'],
-  glass: ['bg-on-media/15', 'text-on-media'],
-  hang: ['bg-hang border-b-4 border-hang-depth', 'text-on-media'],
-  white: ['bg-on-media border-b-4 border-on-media-muted', 'text-poster-1'],
-} as const;
-const buttonSizes = {
-  md: 'min-h-[52px] px-5 rounded-lg',
-  sm: 'min-h-10 px-3.5 rounded-md',
-  icon: 'h-[52px] w-[52px] rounded-lg',
-  'icon-sm': 'h-11 w-11 rounded-md',
-  fab: 'h-10 w-10 rounded-pill',
-  round: 'h-16 w-16 rounded-pill',
-  'round-sm': 'h-12 w-12 rounded-pill',
-  'round-lg': 'h-[76px] w-[76px] rounded-pill',
-};
-type ButtonVariant = keyof typeof buttonVariants;
-type ButtonSize = keyof typeof buttonSizes;
-
-export function Button({
-  variant = 'primary',
-  size = 'md',
-  block,
-  icon,
-  iconFill,
-  href,
-  label,
-  className,
-  textClassName,
-  children,
-  disabled,
-  ...props
-}: Omit<PressableProps, 'children'> & {
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  block?: boolean;
-  icon?: IconName;
-  iconFill?: boolean;
-  href?: Href;
-  /** Libellé lu par les lecteurs d'écran (obligatoire pour un bouton icône). */
-  label?: string;
-  className?: string;
-  textClassName?: string;
-  children?: ReactNode;
-}) {
-  const [box, ink] = buttonVariants[variant];
-  const iconSize =
-    size === 'sm' || size === 'fab'
-      ? 18
-      : size === 'icon-sm'
-        ? 22
-        : size.startsWith('round')
-          ? size === 'round-sm'
-            ? 22
-            : 28
-          : 20;
-  const button = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled }}
-      disabled={disabled}
-      {...props}
-      onPressIn={(e) => {
-        if (variant !== 'ghost') haptic('tap');
-        props.onPressIn?.(e);
-      }}
-      className={cx(
-        'flex-row items-center justify-center gap-2 active:translate-y-1 active:border-b-0',
-        box,
-        buttonSizes[size],
-        block && 'w-full self-stretch',
-        disabled && 'opacity-60',
-        className,
-      )}
-    >
-      {icon && <Icon name={icon} size={iconSize} fill={iconFill} className={ink} />}
-      {typeof children === 'string' || typeof children === 'number' ? (
-        <T
-          variant={size === 'sm' ? 'body-sm' : 'button'}
-          weight={800}
-          className={cx(ink, textClassName)}
-          numberOfLines={1}
-        >
-          {children}
-        </T>
-      ) : (
-        children
-      )}
-    </Pressable>
-  );
-  return href && !disabled ? (
-    <Link href={href} asChild>
-      {button}
-    </Link>
-  ) : (
-    button
-  );
-}
-
-export function IconButton({
-  icon,
-  label,
-  href,
-  onPress,
-  dot,
-  fill,
-  className,
-  iconClassName = 'text-ink',
-  size = 24,
-}: {
-  icon: IconName;
-  label: string;
-  href?: Href;
-  onPress?: () => void;
-  dot?: boolean;
-  fill?: boolean;
-  className?: string;
-  iconClassName?: string;
-  size?: number;
-}) {
-  const button = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      hitSlop={4}
-      className={cx(
-        'relative h-11 w-11 items-center justify-center rounded-md active:bg-ink/5',
-        className,
-      )}
-    >
-      <Icon name={icon} size={size} fill={fill} className={iconClassName} />
-      {dot && (
-        <View className="absolute right-[9px] top-[9px] h-2.5 w-2.5">
-          <Animate
-            name="ping"
-            duration={1800}
-            loop
-            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-          >
-            <View className="h-full w-full rounded-pill bg-sakura" />
-          </Animate>
-          <View className="h-full w-full rounded-pill border-2 border-background bg-sakura" />
-        </View>
-      )}
-    </Pressable>
-  );
-  return href ? (
-    <Link href={href} asChild>
-      {button}
-    </Link>
-  ) : (
-    button
-  );
-}
-
-/** Zone pressable générique (carte, ligne de liste…), avec lien optionnel. */
-export function Touch({
-  href,
-  onPress,
-  className,
-  children,
-  label,
-  role = 'button',
-  selected,
-}: {
-  href?: Href;
-  onPress?: () => void;
-  className?: string;
-  children: ReactNode;
-  label?: string;
-  role?: 'button' | 'link' | 'radio' | 'tab' | 'switch';
-  selected?: boolean;
-}) {
-  const p = (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole={role === 'tab' ? 'tab' : role}
-      accessibilityLabel={label}
-      accessibilityState={
-        selected === undefined ? undefined : role === 'radio' ? { checked: selected } : { selected }
-      }
-      className={cx('active:opacity-80', className)}
-    >
+    <Text numberOfLines={numberOfLines} style={style} className={cx('text-ink', variantClass[variant], fam, className)}>
       {children}
-    </Pressable>
-  );
-  return href ? (
-    <Link href={href} asChild>
-      {p}
-    </Link>
-  ) : (
-    p
+    </Text>
   );
 }
 
-// Cartes et listes
+/* ------------------------------------------------------------------ Kami-sama, images */
 
-const cardVariants = {
-  default: 'bg-surface border-2 border-b-4 border-border border-b-border-depth',
-  primary: 'bg-primary border-b-[6px] border-primary-depth',
-  sakura: 'bg-sakura border-b-[6px] border-sakura-depth',
-  gold: 'bg-gold-soft border-2 border-b-4 border-gold border-b-gold-depth',
-  selected: 'bg-primary-soft border-2 border-b-4 border-primary border-b-primary-depth',
-  danger: 'bg-danger-soft border-2 border-b-4 border-danger-soft border-b-danger',
-};
-type CardVariant = keyof typeof cardVariants;
-
-export const cardClass = (variant: CardVariant = 'default', tight = false, className?: string) =>
-  cx('rounded-lg', tight ? 'gap-2 p-3' : 'gap-2.5 p-3.5', cardVariants[variant], className);
-
-export function Card({
-  variant = 'default',
-  tight,
-  row,
-  href,
-  onPress,
-  className,
-  children,
-  label,
-}: {
-  variant?: CardVariant;
-  tight?: boolean;
-  row?: boolean;
-  href?: Href;
-  onPress?: () => void;
-  className?: string;
-  children: ReactNode;
-  label?: string;
-}) {
-  const cls = cardClass(variant, tight, cx(row && 'flex-row items-center gap-3', className));
-  if (href || onPress) {
-    return (
-      <Touch
-        href={href}
-        onPress={onPress}
-        className={cls}
-        label={label}
-        role={href ? 'link' : 'button'}
-      >
-        {children}
-      </Touch>
-    );
-  }
-  return <View className={cls}>{children}</View>;
+export function Kami({ mood = 'base', size = 120, animated = true }: { mood?: KamiMood; size?: number; animated?: boolean }) {
+  return <KamiArt mood={mood} size={size} animated={animated} />;
 }
 
-/** Liste groupée : un séparateur de 2 px entre chaque ligne. */
-export function List({ children, className }: { children: ReactNode; className?: string }) {
-  const items = Children.toArray(children).flatMap((c) =>
-    isValidElement(c) && c.type === Fragment
-      ? Children.toArray((c.props as { children: ReactNode }).children)
-      : [c],
+export function Img({ src, style, blur }: { src: string | null | undefined; style?: StyleProp<ImageStyle>; blur?: number }) {
+  const s = resolve(src);
+  if (!s) return <View style={style as StyleProp<ViewStyle>} className="bg-lilac" />;
+  return <Image source={s} style={style} contentFit="cover" transition={180} blurRadius={blur} />;
+}
+
+export function Avatar({ src, size = 40, ring, online }: { src: string | null | undefined; size?: number; ring?: boolean; online?: boolean }) {
+  const t = useTokens();
+  const dot = Math.max(10, Math.round(size / 4));
+  return (
+    <View style={{ width: size, height: size }}>
+      <View style={ring ? { borderRadius: size, borderWidth: 2, borderColor: t.primary, padding: 2 } : undefined}>
+        <Img src={src} style={{ width: ring ? size - 8 : size, height: ring ? size - 8 : size, borderRadius: size }} />
+      </View>
+      {online && <View style={{ position: 'absolute', right: 0, bottom: 0, width: dot, height: dot, borderRadius: dot, backgroundColor: t.primary, borderWidth: 2, borderColor: t.surface }} />}
+    </View>
   );
+}
+
+export function Badge3D({ icon, size = 56, locked }: { icon: string; size?: number; locked?: boolean }) {
+  return <Image source={badges[icon] ?? badges.etoile} style={{ width: size, height: size, opacity: locked ? 0.3 : 1 }} contentFit="contain" />;
+}
+
+/* ------------------------------------------------------------------ Verre */
+
+/** Carte en verre : voile clair + liseré. `blur` floute vraiment le fond (barres, menus). */
+export function Glass({ children, className, style, blur, radius = 28 }: { children?: ReactNode; className?: string; style?: StyleProp<ViewStyle>; blur?: boolean; radius?: number }) {
+  const theme = useTheme();
+  const fill = theme === 'dark' ? 'rgba(22,25,70,0.72)' : 'rgba(255,255,255,0.78)';
+  const border = theme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.95)';
   return (
     <View
-      className={cx(
-        'overflow-hidden rounded-lg border-2 border-b-4 border-border border-b-border-depth bg-surface',
-        className,
-      )}
+      className={className}
+      style={[{ borderRadius: radius, borderWidth: 1, borderColor: border, overflow: 'hidden', shadowColor: '#11133C', shadowOpacity: 0.07, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 2 }, style]}
     >
-      {items.map((child, i) => (
-        <View key={i} className={i > 0 ? 'border-t-2 border-border' : undefined}>
-          {child}
+      {blur && <BlurView intensity={40} tint={theme === 'dark' ? 'dark' : 'light'} style={{ position: 'absolute', inset: 0 }} />}
+      <View style={{ position: 'absolute', inset: 0, backgroundColor: blur ? (theme === 'dark' ? 'rgba(22,25,70,0.55)' : 'rgba(255,255,255,0.55)') : fill }} />
+      {children}
+    </View>
+  );
+}
+
+/** Dégradé « slime » de Kami-sama (bouton de navigation, éléments actifs). */
+export function Slime({ size, radius, children, style }: { size?: number; radius?: number; children?: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[{ borderRadius: radius ?? 999, shadowColor: '#6A2EE6', shadowOpacity: 0.42, shadowRadius: 16, shadowOffset: { width: 0, height: 10 }, elevation: 8 }, size ? { width: size, height: size } : null, style]}>
+      <LinearGradient colors={['#C9B2FF', '#9A66FF', '#8443FF', '#5A1FD4']} locations={[0, 0.35, 0.62, 1]} start={{ x: 0.2, y: 0.1 }} end={{ x: 0.85, y: 1 }} style={{ position: 'absolute', inset: 0, borderRadius: radius ?? 999 }} />
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>{children}</View>
+    </View>
+  );
+}
+
+/** Taches de couleur floues derrière l'écran : le verre a quelque chose à voiler. */
+export function Blobs({ variant = 0 }: { variant?: 0 | 1 }) {
+  const { width, height } = useWindowDimensions();
+  const t = useTokens();
+  const theme = useTheme();
+  const o = theme === 'dark' ? 0.35 : 0.75;
+  const spots = variant === 0
+    ? [[0, 40, 170, t.lilac], [width, 420, 150, t.primarySoft], [20, height * 0.85, 140, t.lilac]]
+    : [[width, 40, 170, t.lilac], [0, 460, 150, t.primarySoft], [width, height * 0.9, 140, t.lilac]];
+  return (
+    <Canvas style={{ position: 'absolute', width, height }} pointerEvents="none">
+      <Group opacity={o}>
+        {spots.map(([x, y, r, c], i) => <Circle key={i} cx={x as number} cy={y as number} r={r as number} color={c as string} />)}
+        <Blur blur={60} />
+      </Group>
+    </Canvas>
+  );
+}
+
+/* ------------------------------------------------------------------ Boutons */
+
+type BtnVariant = 'primary' | 'night' | 'glass' | 'soft' | 'ghost' | 'white' | 'danger';
+const btnBg: Record<BtnVariant, string> = {
+  primary: 'bg-primary',
+  night: 'bg-night',
+  glass: 'bg-surface border border-line',
+  soft: 'bg-primary-soft',
+  ghost: 'bg-transparent',
+  white: 'bg-white',
+  danger: 'bg-danger',
+};
+const btnText: Record<BtnVariant, string> = { primary: 'text-white', night: 'text-on-night', glass: 'text-ink', soft: 'text-primary-strong', ghost: 'text-primary-strong', white: 'text-[#11133C]', danger: 'text-white' };
+
+export function Button({ children, onPress, href, variant = 'primary', size = 'md', icon, iconWeight = 'bold', disabled, loading, className, block }: {
+  children: ReactNode; onPress?: () => void; href?: Href; variant?: BtnVariant; size?: 'sm' | 'md' | 'lg'; icon?: IconName; iconWeight?: 'regular' | 'bold' | 'fill'; disabled?: boolean; loading?: boolean; className?: string; block?: boolean;
+}) {
+  const h = size === 'sm' ? 'h-10 px-4' : size === 'lg' ? 'h-[54px] px-7' : 'h-12 px-6';
+  const press = () => {
+    tap();
+    if (href) router.push(href);
+    else onPress?.();
+  };
+  return (
+    <Pressable
+      onPress={press}
+      disabled={disabled || loading}
+      accessibilityRole="button"
+      className={cx('flex-row items-center justify-center gap-2 rounded-pill active:opacity-80', btnBg[variant], h, block && 'w-full', (disabled || loading) && 'opacity-50', className)}
+      style={variant === 'primary' ? { shadowColor: '#8443FF', shadowOpacity: 0.32, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 6 } : undefined}
+    >
+      {loading ? <ActivityIndicator color={variant === 'primary' ? '#fff' : '#8443FF'} /> : icon && <Icon name={icon} size={size === 'sm' ? 17 : 19} weight={iconWeight} className={btnText[variant]} />}
+      <T weight="bold" className={cx(size === 'sm' ? 'text-[14px]' : 'text-[15px]', btnText[variant])}>{children}</T>
+    </Pressable>
+  );
+}
+
+type IBVariant = 'glass' | 'plain' | 'night' | 'light' | 'soft' | 'primary';
+export function IconButton({ icon, label, onPress, href, variant = 'glass', size = 44, weight = 'regular', badge, disabled }: {
+  icon: IconName; label: string; onPress?: () => void; href?: Href; variant?: IBVariant; size?: number; weight?: 'regular' | 'bold' | 'fill'; badge?: number; disabled?: boolean;
+}) {
+  const bg = { glass: 'bg-surface/90 border border-line', plain: 'bg-transparent', night: 'bg-night', light: 'bg-white/20 border border-white/40', soft: 'bg-primary-soft', primary: 'bg-primary' }[variant];
+  const fg = { glass: 'text-ink', plain: 'text-ink-muted', night: 'text-on-night', light: 'text-white', soft: 'text-primary-strong', primary: 'text-white' }[variant];
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={() => { tap(); if (href) router.push(href); else onPress?.(); }}
+      hitSlop={6}
+      className={cx('items-center justify-center rounded-full active:opacity-70', bg, disabled && 'opacity-40')}
+      style={{ width: size, height: size }}
+    >
+      <Icon name={icon} size={Math.round(size / 2)} weight={weight} className={fg} />
+      {!!badge && (
+        <View className="absolute -right-0.5 -top-0.5 h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-surface bg-night px-1">
+          <T weight="bold" className="text-[10px] text-on-night">{badge > 99 ? '99+' : badge}</T>
         </View>
+      )}
+    </Pressable>
+  );
+}
+
+/* ------------------------------------------------------------------ Mise en page */
+
+/** Mot japonais vertical dans la marge droite (React Native n'a pas writing-mode : un caractère par ligne). */
+export function JpMark({ text, top = 110, light }: { text: string; top?: number; light?: boolean }) {
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', right: 4, top, zIndex: 1, opacity: 0.75 }}>
+      {[...text].map((c, i) => (
+        <Text key={i} className={cx('font-jp text-[10.5px] leading-[15px]', light ? 'text-[#D6D0F9]' : 'text-primary-strong')} style={{ textAlign: 'center' }}>{c}</Text>
       ))}
     </View>
   );
 }
 
-export function ListItem({
-  href,
-  onPress,
-  icon,
-  iconClassName = 'text-primary',
-  chevron,
-  className,
-  children,
-}: {
-  href?: Href;
-  onPress?: () => void;
-  icon?: IconName;
-  iconClassName?: string;
-  chevron?: boolean;
-  className?: string;
-  children: ReactNode;
-}) {
-  const cls = cx('min-h-14 flex-row items-center gap-3 px-3.5 py-2.5', className);
+export function TopBar({ title, sub, back = true, right, light }: { title?: string; sub?: string; back?: boolean | Href; right?: ReactNode; light?: boolean }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View className="z-10 flex-row items-center gap-3 px-5 pb-2" style={{ paddingTop: insets.top + 8 }}>
+      {back ? <IconButton icon="arrow-left" label="Retour" variant={light ? 'light' : 'glass'} onPress={() => (typeof back === 'string' || typeof back === 'object' ? router.replace(back) : router.canGoBack() ? router.back() : router.replace('/feed'))} /> : <View className="w-11" />}
+      <View className="flex-1 items-center">
+        {title && <T weight="bold" className={cx('text-[15px]', light && 'text-white')} numberOfLines={1}>{title}</T>}
+        {sub && <T variant="caption" className="text-ink-muted" numberOfLines={1}>{sub}</T>}
+      </View>
+      {right ?? <View className="w-11" />}
+    </View>
+  );
+}
+
+export function PageTitle({ children, left, right }: { children: ReactNode; left?: ReactNode; right?: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View className="flex-row items-center gap-3 px-5" style={{ paddingTop: insets.top + 10 }}>
+      {left}
+      <T variant="title" className="flex-1">{children}</T>
+      {right}
+    </View>
+  );
+}
+
+export function SectionTitle({ children, right, className }: { children: ReactNode; right?: ReactNode; className?: string }) {
+  return (
+    <View className={cx('flex-row items-center gap-2.5', className)}>
+      <T variant="heading" className="flex-1">{children}</T>
+      {right}
+    </View>
+  );
+}
+
+export function Overline({ children, className }: { children: ReactNode; className?: string }) {
+  return <T variant="overline" className={cx('text-ink-muted', className)}>{children}</T>;
+}
+
+export function Chip({ children, icon, active, onPress }: { children: ReactNode; icon?: IconName; active?: boolean; onPress?: () => void }) {
+  return (
+    <Pressable onPress={() => { tap(); onPress?.(); }} accessibilityState={{ selected: active }} className={cx('h-9 flex-row items-center gap-1.5 rounded-pill px-3.5', active ? 'bg-night' : 'border border-line bg-surface')}>
+      {icon && <Icon name={icon} size={15} weight={active ? 'fill' : 'regular'} className={active ? 'text-on-night' : 'text-primary-strong'} />}
+      <T weight="bold" className={cx('text-[13px]', active ? 'text-on-night' : 'text-ink')}>{children}</T>
+    </Pressable>
+  );
+}
+
+export function Pill({ children, tone = 'soft' }: { children: ReactNode; tone?: 'soft' | 'primary' | 'night' }) {
+  const bg = { soft: 'bg-primary-soft', primary: 'bg-primary', night: 'bg-night' }[tone];
+  const fg = { soft: 'text-primary-strong', primary: 'text-white', night: 'text-on-night' }[tone];
+  return (
+    <View className={cx('self-start rounded-pill px-2.5 py-0.5', bg)}>
+      <T weight="bold" className={cx('text-[11px]', fg)}>{children}</T>
+    </View>
+  );
+}
+
+export function Progress({ value, tone = 'primary', className }: { value: number; tone?: 'primary' | 'white'; className?: string }) {
+  return (
+    <View className={cx('h-2 overflow-hidden rounded-full', tone === 'white' ? 'bg-white/20' : 'bg-primary-soft', className)}>
+      <View className={cx('h-full rounded-full', tone === 'white' ? 'bg-white' : 'bg-primary')} style={{ width: `${Math.min(100, Math.max(0, value * 100))}%` }} />
+    </View>
+  );
+}
+
+export function Ring({ value, size = 92, stroke = 3.5, children }: { value: number; size?: number; stroke?: number; children?: ReactNode }) {
+  const r = size / 2 - stroke;
+  const c = 2 * Math.PI * r;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size} style={{ position: 'absolute' }}>
+        <SvgCircle cx={size / 2} cy={size / 2} r={r} stroke="rgba(132,67,255,0.15)" strokeWidth={stroke} fill="none" />
+        <SvgCircle cx={size / 2} cy={size / 2} r={r} stroke="#8443FF" strokeWidth={stroke} fill="none" strokeLinecap="round" strokeDasharray={`${c * value} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+      </Svg>
+      {children}
+    </View>
+  );
+}
+
+export function Empty({ mood = 'question', title, text, action }: { mood?: KamiMood; title: string; text?: string; action?: ReactNode }) {
+  return (
+    <View className="items-center gap-2 px-8 py-10">
+      <Kami mood={mood} size={120} />
+      <T variant="heading" className="text-center">{title}</T>
+      {text && <T variant="body-sm" className="text-center text-ink-muted">{text}</T>}
+      {action && <View className="mt-3">{action}</View>}
+    </View>
+  );
+}
+
+export function Skeleton({ className, style }: { className?: string; style?: StyleProp<ViewStyle> }) {
+  return <View className={cx('rounded-lg bg-primary-soft', className)} style={style} />;
+}
+
+export function Row({ icon, title, sub, right, href, onPress, danger }: { icon?: IconName; title: string; sub?: string; right?: ReactNode; href?: Href; onPress?: () => void; danger?: boolean }) {
   const inner = (
     <>
-      {icon && <Icon name={icon} className={iconClassName} />}
-      {children}
-      {chevron && <Icon name="caret-right" size={20} className="text-ink-muted" />}
+      {icon && (
+        <View className={cx('h-10 w-10 items-center justify-center rounded-md', danger ? 'bg-danger/10' : 'bg-primary-soft')}>
+          <Icon name={icon} size={20} className={danger ? 'text-danger' : 'text-primary-strong'} />
+        </View>
+      )}
+      <View className="flex-1">
+        <T weight="bold" className={cx('text-[15px]', danger && 'text-danger')}>{title}</T>
+        {sub && <T variant="caption" className="text-ink-muted" numberOfLines={1}>{sub}</T>}
+      </View>
+      {right ?? ((href || onPress) && <Icon name="caret-right" size={18} className="text-ink-muted" />)}
     </>
   );
-  if (href || onPress) {
-    return (
-      <Touch
-        href={href}
-        onPress={onPress}
-        className={cx(cls, 'active:bg-ink/5 active:opacity-100')}
-      >
-        {inner}
-      </Touch>
-    );
-  }
+  const cls = 'min-h-[60px] flex-row items-center gap-3 px-4 py-2.5';
+  if (href || onPress)
+    return <Pressable onPress={() => { tap(); if (href) router.push(href); else onPress?.(); }} className={cx(cls, 'active:bg-primary-soft/60')}>{inner}</Pressable>;
   return <View className={cls}>{inner}</View>;
 }
 
-export function SectionTitle({ children, className }: { children: ReactNode; className?: string }) {
+export function Field({ label, error, hint, ...input }: { label: string; error?: string; hint?: string } & TextInputProps) {
+  const t = useTokens();
   return (
-    <T
-      variant="label"
-      weight={900}
-      accessibilityRole="header"
-      className={cx('uppercase tracking-[0.8px] text-ink-muted', className)}
-    >
-      {children}
-    </T>
-  );
-}
-
-export function SectionHeader({
-  title,
-  href,
-  action = 'Tout voir',
-}: {
-  title: string;
-  href?: Href;
-  action?: string;
-}) {
-  return (
-    <View className="flex-row items-center justify-between">
-      <SectionTitle>{title}</SectionTitle>
-      {href && (
-        <Link href={href} accessibilityRole="link">
-          <T variant="label" className="text-primary">
-            {action}
-          </T>
-        </Link>
-      )}
-    </View>
-  );
-}
-
-// Puces, badges, compteurs
-
-const chipVariants = {
-  default: ['bg-surface border-border', 'text-ink'],
-  on: ['bg-primary border-primary', 'text-on-primary'],
-  react: ['bg-sakura-soft border-sakura-soft', 'text-sakura-ink'],
-  'react-on': ['bg-sakura border-sakura', 'text-on-sakura'],
-} as const;
-type ChipVariant = keyof typeof chipVariants;
-
-export function Chip({
-  variant = 'default',
-  icon,
-  iconFill,
-  href,
-  onPress,
-  small,
-  label,
-  className,
-  children,
-  selected,
-  role = 'button',
-}: {
-  variant?: ChipVariant;
-  icon?: IconName;
-  iconFill?: boolean;
-  href?: Href;
-  onPress?: () => void;
-  small?: boolean;
-  label?: string;
-  className?: string;
-  children?: ReactNode;
-  selected?: boolean;
-  role?: 'button' | 'tab';
-}) {
-  const [box, ink] = chipVariants[variant];
-  const cls = cx(
-    'flex-row items-center gap-1.5 rounded-pill border-2 px-3.5',
-    small ? 'min-h-9' : 'min-h-10',
-    box,
-    className,
-  );
-  const inner = (
-    <>
-      {icon && <Icon name={icon} size={18} fill={iconFill} className={ink} />}
-      {children !== undefined && (
-        <T variant="body-sm" weight={800} className={ink}>
-          {children}
-        </T>
-      )}
-    </>
-  );
-  if (href || onPress) {
-    return (
-      <Touch
-        href={href}
-        onPress={onPress}
-        className={cls}
-        label={label}
-        role={role}
-        selected={selected}
-      >
-        {inner}
-      </Touch>
-    );
-  }
-  return (
-    <View className={cls} accessibilityLabel={label}>
-      {inner}
-    </View>
-  );
-}
-
-const badgeTones = {
-  gold: ['bg-gold-soft', 'text-gold-ink'],
-  official: ['bg-gold', 'text-on-gold'],
-  primary: ['bg-primary-soft', 'text-primary-ink'],
-  sakura: ['bg-sakura-soft', 'text-sakura-ink'],
-  success: ['bg-success-soft', 'text-success-ink'],
-  danger: ['bg-danger-soft', 'text-danger-ink'],
-  live: ['bg-sakura', 'text-on-sakura'],
-  'on-primary': ['bg-primary-depth', 'text-on-primary'],
-  'on-sakura': ['bg-sakura-depth', 'text-on-sakura'],
-  glass: ['bg-on-media/15', 'text-on-media'],
-  dark: ['bg-scrim/50', 'text-on-media'],
-  hang: ['bg-hang', 'text-on-media'],
-} as const;
-export type BadgeTone = keyof typeof badgeTones;
-
-export function Badge({
-  tone = 'gold',
-  icon,
-  iconFill,
-  large,
-  className,
-  textClassName,
-  children,
-}: {
-  tone?: BadgeTone;
-  icon?: IconName;
-  iconFill?: boolean;
-  large?: boolean;
-  className?: string;
-  textClassName?: string;
-  children: ReactNode;
-}) {
-  const [box, ink] = badgeTones[tone];
-  return (
-    <View
-      className={cx(
-        'flex-row items-center gap-1 rounded-sm',
-        large ? 'px-3 py-1.5' : 'px-2 py-[3px]',
-        box,
-        className,
-      )}
-    >
-      {icon && (
-        <Icon
-          name={icon}
-          size={large ? 18 : 14}
-          fill={iconFill}
-          className={cx(ink, textClassName)}
-        />
-      )}
-      <T
-        variant={large ? 'body-sm' : 'caption'}
-        weight={800}
-        className={cx(ink, textClassName)}
-        numberOfLines={1}
-      >
-        {children}
-      </T>
-    </View>
-  );
-}
-
-export function Count({
-  children,
-  label,
-  dot,
-}: {
-  children?: ReactNode;
-  label?: string;
-  dot?: boolean;
-}) {
-  return (
-    <View
-      accessibilityLabel={label}
-      className={cx(
-        'items-center justify-center rounded-pill bg-primary',
-        dot ? 'h-2.5 w-2.5' : 'h-[22px] min-w-[22px] px-1.5',
-      )}
-    >
-      {!dot && (
-        <T variant="caption" weight={800} className="text-on-primary">
-          {children}
-        </T>
-      )}
-    </View>
-  );
-}
-
-// Avatars (couleurs fixes, lisibles dans les deux thèmes)
-
-const avatarTones: Record<Tone, [string, string]> = {
-  1: ['bg-avatar-1', 'text-avatar-1-ink'],
-  2: ['bg-avatar-2', 'text-avatar-2-ink'],
-  3: ['bg-avatar-3', 'text-avatar-3-ink'],
-  4: ['bg-avatar-4', 'text-avatar-4-ink'],
-  5: ['bg-avatar-5', 'text-avatar-5-ink'],
-  6: ['bg-avatar-6', 'text-avatar-6-ink'],
-};
-const avatarSizes = {
-  xs: ['h-7 w-7', 'caption'],
-  s: ['h-8 w-8', 'label'],
-  md: ['h-10 w-10', 'body'],
-  m: ['h-12 w-12', 'title-3'],
-  l: ['h-16 w-16', 'title-2'],
-  xl: ['h-[88px] w-[88px]', 'title-1'],
-  xxl: ['h-[120px] w-[120px]', 'display'],
-  call: ['h-[140px] w-[140px]', 'display'],
-} as const;
-
-export function Avatar({
-  initial,
-  tone,
-  size = 'md',
-  online,
-  ring,
-  className,
-  href,
-  label,
-}: {
-  initial: string;
-  tone: Tone;
-  size?: keyof typeof avatarSizes;
-  online?: boolean;
-  ring?: boolean;
-  className?: string;
-  href?: Href;
-  label?: string;
-}) {
-  const [bg, ink] = avatarTones[tone];
-  const [box, variant] = avatarSizes[size];
-  const view = (
-    <View
-      accessibilityLabel={label}
-      accessible={!!label}
-      className={cx(
-        'items-center justify-center rounded-pill',
-        bg,
-        box,
-        online && 'border-[3px] border-success',
-        ring && 'border-4 border-gold',
-        className,
-      )}
-    >
-      <T variant={variant} weight={900} className={ink}>
-        {initial}
-      </T>
-    </View>
-  );
-  return href ? (
-    <Touch href={href} label={label} role="link" className="rounded-pill">
-      {view}
-    </Touch>
-  ) : (
-    view
-  );
-}
-
-export function AvatarStack({ children }: { children: ReactNode }) {
-  return (
-    <View className="flex-row">
-      {Children.toArray(children).map((c, i) => (
-        <View key={i} className={cx('rounded-pill border-2 border-background', i > 0 && '-ml-2.5')}>
-          {c}
-        </View>
-      ))}
-    </View>
-  );
-}
-
-// Affiches d'anime (illustrations provisoires) et emblèmes de guild
-
-const posterTones: Record<Tone, string> = {
-  1: 'bg-poster-1',
-  2: 'bg-poster-2',
-  3: 'bg-poster-3',
-  4: 'bg-poster-4',
-  5: 'bg-poster-5',
-  6: 'bg-poster-6',
-};
-
-export function Poster({
-  tone,
-  title,
-  href,
-  onPress,
-  square,
-  card,
-  free,
-  className,
-  children,
-  label,
-  selected,
-}: {
-  tone: Tone;
-  title?: string;
-  href?: Href;
-  onPress?: () => void;
-  square?: boolean;
-  card?: boolean;
-  /** Hauteur libre, fixée par className. */
-  free?: boolean;
-  className?: string;
-  children?: ReactNode;
-  label?: string;
-  selected?: boolean;
-}) {
-  const cls = cx(
-    'relative justify-end overflow-hidden rounded-md p-2',
-    square ? 'aspect-square' : card ? 'aspect-[5/7]' : free ? '' : 'aspect-[3/4]',
-    posterTones[tone],
-    className,
-  );
-  const inner = (
-    <>
-      <View
-        pointerEvents="none"
-        className="absolute -right-[45%] -top-[30%] aspect-square w-[110%] rounded-pill bg-on-media/15"
-      />
-      <View
-        pointerEvents="none"
-        className="absolute bottom-[34%] left-[12%] aspect-square w-[38%] rounded-pill bg-on-media/10"
-      />
-      {title && (
-        <T variant="label" weight={900} className="text-on-media">
-          {title}
-        </T>
-      )}
-      {children}
-    </>
-  );
-  if (href || onPress) {
-    return (
-      <Touch
-        href={href}
-        onPress={onPress}
-        className={cls}
-        label={label ?? title}
-        role={onPress ? 'button' : 'link'}
-        selected={selected}
-      >
-        {inner}
-      </Touch>
-    );
-  }
-  return (
-    <View className={cls} accessibilityLabel={label}>
-      {inner}
-    </View>
-  );
-}
-
-/** Pastille avec une icône sur fond teinté. */
-const tileTones = {
-  primary: ['bg-primary-soft', 'text-primary-ink'],
-  sakura: ['bg-sakura-soft', 'text-sakura-ink'],
-  gold: ['bg-gold-soft', 'text-gold-ink'],
-  success: ['bg-success-soft', 'text-success-ink'],
-  muted: ['bg-surface-sunken', 'text-ink-muted'],
-  'primary-solid': ['bg-primary', 'text-on-primary'],
-  'sakura-solid': ['bg-sakura', 'text-on-sakura'],
-  'gold-solid': ['bg-gold', 'text-on-gold'],
-  'success-ok': ['bg-success-soft', 'text-success'],
-  'poster-1': ['bg-poster-1', 'text-on-media'],
-  'poster-2': ['bg-poster-2', 'text-on-media'],
-  'poster-3': ['bg-poster-3', 'text-on-media'],
-  'poster-4': ['bg-poster-4', 'text-on-media'],
-  'poster-5': ['bg-poster-5', 'text-on-media'],
-  'poster-6': ['bg-poster-6', 'text-on-media'],
-} as const;
-export type TileTone = keyof typeof tileTones;
-export const guildTone = (tone: Tone | null): TileTone =>
-  tone ? (`poster-${tone}` as TileTone) : 'sakura-solid';
-
-export function Tile({
-  icon,
-  tone,
-  size = 44,
-  iconSize,
-  round,
-  fill,
-  className,
-}: {
-  icon: IconName;
-  tone: TileTone;
-  size?: 36 | 40 | 44 | 48 | 52 | 72 | 88;
-  iconSize?: number;
-  round?: boolean;
-  fill?: boolean;
-  className?: string;
-}) {
-  const sizes = {
-    36: 'h-9 w-9',
-    40: 'h-10 w-10',
-    44: 'h-11 w-11',
-    48: 'h-12 w-12',
-    52: 'h-[52px] w-[52px]',
-    72: 'h-[72px] w-[72px]',
-    88: 'h-[88px] w-[88px]',
-  };
-  const icons = { 36: 18, 40: 20, 44: 24, 48: 24, 52: 28, 72: 40, 88: 40 };
-  const [bg, ink] = tileTones[tone];
-  return (
-    <View
-      className={cx(
-        'items-center justify-center',
-        sizes[size],
-        round ? 'rounded-pill' : size >= 72 ? 'rounded-xl' : 'rounded-md',
-        bg,
-        className,
-      )}
-    >
-      <Icon name={icon} size={iconSize ?? icons[size]} fill={fill} className={ink} />
-    </View>
-  );
-}
-
-// Progression
-
-const barVariants = {
-  default: ['bg-surface-sunken', 'bg-primary'],
-  exp: ['bg-primary-depth', 'bg-gold'],
-  watch: ['bg-success-soft', 'bg-success'],
-  war: ['bg-sakura-soft', 'bg-sakura'],
-  gold: ['bg-gold-soft', 'bg-gold'],
-  media: ['bg-on-media/25', 'bg-on-media'],
-} as const;
-
-export function Bar({
-  value,
-  variant = 'default',
-  size = 'md',
-  className,
-  label,
-}: {
-  value: number;
-  variant?: keyof typeof barVariants;
-  size?: 'thin' | 'md' | 'thick';
-  className?: string;
-  label?: string;
-}) {
-  const [track, fill] = barVariants[variant];
-  return (
-    <View
-      accessibilityRole="progressbar"
-      accessibilityLabel={label}
-      accessibilityValue={{ min: 0, max: 100, now: Math.round(value) }}
-      className={cx(
-        'overflow-hidden rounded-pill',
-        size === 'thin' ? 'h-2' : size === 'thick' ? 'h-4' : 'h-3',
-        track,
-        className,
-      )}
-    >
-      <BarFill value={Math.max(0, Math.min(100, value))} className={fill} />
-    </View>
-  );
-}
-
-/** Remplissage qui part de zéro à l'affichage puis suit la valeur. */
-function BarFill({ value, className }: { value: number; className: string }) {
-  const reduced = useReducedMotion();
-  const [width, setWidth] = useState(reduced ? value : 0);
-  useEffect(() => {
-    const t = setTimeout(() => setWidth(value), 60);
-    return () => clearTimeout(t);
-  }, [value]);
-  return (
-    <Animated.View
-      style={{
-        height: '100%',
-        width: `${width}%`,
-        borderRadius: 999,
-        overflow: 'hidden',
-        transitionProperty: 'width',
-        transitionDuration: reduced ? 0 : 800,
-        transitionTimingFunction: cubicBezier(0.22, 1, 0.36, 1),
-      }}
-    >
-      <View className={cx('h-full w-full', className)} />
-    </Animated.View>
-  );
-}
-
-export function Steps({ current, total }: { current: number; total: number }) {
-  return (
-    <View
-      className="flex-1 flex-row gap-1.5"
-      accessibilityRole="progressbar"
-      accessibilityLabel={`Étape ${current} sur ${total}`}
-    >
-      {Array.from({ length: total }, (_, i) => (
-        <View
-          key={i}
-          className={cx(
-            'h-2 flex-1 rounded-pill',
-            i < current ? 'bg-primary' : 'bg-surface-sunken',
-          )}
-        />
-      ))}
-    </View>
-  );
-}
-
-// Champs
-
-export function Field({
-  label,
-  hint,
-  hintTone,
-  children,
-  className,
-}: {
-  label: string;
-  hint?: ReactNode;
-  hintTone?: 'ok' | 'err';
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <View className={cx('gap-1.5', className)}>
-      <T variant="body-sm" weight={800}>
-        {label}
-      </T>
-      {children}
-      {hint !== undefined &&
-        (typeof hint === 'string' ? (
-          <T
-            variant="caption"
-            className={
-              hintTone === 'ok'
-                ? 'text-success'
-                : hintTone === 'err'
-                  ? 'text-danger'
-                  : 'text-ink-muted'
-            }
-          >
-            {hint}
-          </T>
-        ) : (
-          hint
-        ))}
-    </View>
-  );
-}
-
-export function Input({
-  icon,
-  prefix,
-  sunken,
-  className,
-  trailing,
-  focused,
-  multiline,
-  ...props
-}: TextInputProps & {
-  icon?: IconName;
-  prefix?: string;
-  sunken?: boolean;
-  trailing?: ReactNode;
-  className?: string;
-  focused?: boolean;
-}) {
-  const [focus, setFocus] = useState(false);
-  const tokens = useTokens();
-  return (
-    <View
-      className={cx(
-        'min-h-[52px] flex-row items-center gap-2.5 rounded-md border-2 px-3.5',
-        sunken ? 'border-transparent bg-surface-sunken' : 'border-border bg-surface',
-        (focus || focused) && 'border-primary',
-        multiline && 'items-start py-3',
-        className,
-      )}
-    >
-      {icon && <Icon name={icon} size={20} className="text-ink-muted" />}
-      {prefix && (
-        <T weight={800} className="text-primary">
-          {prefix}
-        </T>
-      )}
+    <View className="gap-1.5">
+      <T variant="label">{label}</T>
       <TextInput
-        {...props}
-        multiline={multiline}
-        onFocus={(e) => {
-          setFocus(true);
-          props.onFocus?.(e);
-        }}
-        onBlur={(e) => {
-          setFocus(false);
-          props.onBlur?.(e);
-        }}
-        className="flex-1 py-0 font-nunito text-body text-ink"
-        placeholderTextColor={tokens.inkMuted}
+        placeholderTextColor={t.inkMuted}
+        className={cx('h-[52px] rounded-lg border bg-surface px-4 font-text text-[15px] text-ink', error ? 'border-danger' : 'border-line')}
+        {...input}
       />
-      {trailing}
+      {error ? <T variant="caption" weight="semibold" className="text-danger">{error}</T> : hint ? <T variant="caption" className="text-ink-muted">{hint}</T> : null}
     </View>
   );
 }
 
-// Mise en page
-
-export function AppBar({ children, className }: { children: ReactNode; className?: string }) {
+export function Stat({ value, label }: { value: ReactNode; label: string }) {
   return (
-    <View className={cx('min-h-[52px] flex-row items-center gap-1 px-2 pb-1.5 pt-0.5', className)}>
-      {children}
+    <View className="flex-1">
+      <T variant="heading">{value}</T>
+      <T weight="semibold" className="mt-px text-[11.5px] text-ink-muted">{label}</T>
     </View>
   );
 }
 
-export function AppBarTitle({
-  children,
-  center,
-  className,
-}: {
-  children: ReactNode;
-  center?: boolean;
-  className?: string;
-}) {
+export function Tabs<K extends string>({ items, value, onChange, className }: { items: { id: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void; className?: string }) {
   return (
-    <T
-      variant="title-3"
-      weight={900}
-      accessibilityRole="header"
-      numberOfLines={1}
-      className={cx('flex-1 px-1', center && 'text-center', className)}
-    >
-      {children}
-    </T>
-  );
-}
-
-const noteTones = {
-  gold: ['bg-gold-soft', 'text-gold-ink'],
-  success: ['bg-success-soft', 'text-success-ink'],
-  sakura: ['bg-sakura-soft', 'text-sakura-ink'],
-  primary: ['bg-primary-soft', 'text-primary-ink'],
-  danger: ['bg-danger-soft', 'text-danger-ink'],
-} as const;
-
-/** Mention discrète teintée (+50 EXP, anti-bot réussi…). */
-export function Note({
-  tone,
-  icon,
-  children,
-  className,
-}: {
-  tone: keyof typeof noteTones;
-  icon?: IconName;
-  children: ReactNode;
-  className?: string;
-}) {
-  const [bg, ink] = noteTones[tone];
-  return (
-    <View className={cx('flex-row items-center gap-2 rounded-md px-3 py-2.5', bg, className)}>
-      {icon && <Icon name={icon} size={20} className={ink} />}
-      <T variant="body-sm" weight={800} className={cx('flex-1', ink)}>
-        {children}
-      </T>
-    </View>
-  );
-}
-
-// Kami-sama
-
-export function Kami({
-  size = 150,
-  mood = 'base',
-  label,
-  animated = true,
-  className,
-}: {
-  size?: number;
-  /** Humeur : base, joie, clin, question, surpris, agace, dodo. */
-  mood?: KamiMood;
-  label?: string;
-  /** false pour une pose fixe. */
-  animated?: boolean;
-  className?: string;
-}) {
-  return (
-    <View
-      accessible={!!label}
-      accessibilityRole={label ? 'image' : undefined}
-      accessibilityLabel={label}
-      className={className}
-    >
-      <KamiArt size={size} mood={mood} animated={animated} />
-    </View>
-  );
-}
-
-export function Speech({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <View
-      className={cx('rounded-lg border-2 border-b-4 border-border bg-surface px-4 py-3', className)}
-    >
-      <T weight={700} className="text-center">
-        {children}
-      </T>
-    </View>
-  );
-}
-
-export function Logo({ className }: { className?: string }) {
-  return (
-    <T variant="title-1" className={cx('px-2 text-primary', className)}>
-      Tomodachi
-    </T>
-  );
-}
-
-export function TextLink({ href, children }: { href: Href; children: ReactNode }) {
-  return (
-    <Link href={href} accessibilityRole="link" className="font-nunito-extrabold text-primary">
-      {children}
-    </Link>
-  );
-}
-
-export function Divider({ className }: { className?: string }) {
-  return <View className={cx('h-0.5 bg-border', className)} />;
-}
-
-/** Grille de colonnes égales (équivalent de grid-cols-N, absent de React Native). */
-export function Grid({
-  cols,
-  gap = 'gap-2',
-  children,
-  className,
-}: {
-  cols: 2 | 3;
-  gap?: 'gap-2' | 'gap-2.5';
-  children: ReactNode;
-  className?: string;
-}) {
-  const items = Children.toArray(children);
-  const rows: ReactNode[][] = [];
-  for (let i = 0; i < items.length; i += cols) rows.push(items.slice(i, i + cols));
-  return (
-    <View className={cx(gap, className)}>
-      {rows.map((row, r) => (
-        <View key={r} className={cx('flex-row', gap)}>
-          {Array.from({ length: cols }, (_, c) => (
-            <View key={c} className="flex-1">
-              {row[c] ?? null}
+    <View className={cx('flex-row gap-[22px]', className)}>
+      {items.map((t) => {
+        const on = t.id === value;
+        return (
+          <Pressable key={t.id} onPress={() => { tap(); onChange(t.id); }} accessibilityRole="tab" accessibilityState={{ selected: on }} className="min-h-11 items-center justify-center pb-2">
+            <View className="flex-row items-center gap-1.5">
+              <T weight={on ? 'bold' : 'semibold'} className={cx('text-[15px]', on ? 'text-ink' : 'text-ink-muted')}>{t.label}</T>
+              {t.count != null && <View className="rounded-pill bg-primary-soft px-1.5"><T weight="bold" className="text-[11px] text-primary-strong">{t.count}</T></View>}
             </View>
-          ))}
-        </View>
-      ))}
+            {on && <View className="absolute bottom-0 h-[3px] w-[18px] rounded-sm bg-primary" />}
+          </Pressable>
+        );
+      })}
     </View>
+  );
+}
+
+export function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+  const t = useTokens();
+  return <Switch value={value} onValueChange={(v) => { tap(); onChange(v); }} trackColor={{ true: t.primary, false: t.lilac }} thumbColor="#FFFFFF" ios_backgroundColor={t.lilac} />;
+}
+
+export function LinkText({ href, children }: { href: Href; children: ReactNode }) {
+  return (
+    <Link href={href}>
+      <T weight="bold" className="text-primary-strong">{children}</T>
+    </Link>
   );
 }

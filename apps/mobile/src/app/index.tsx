@@ -1,41 +1,32 @@
-import { Link } from 'expo-router';
-import { Pressable, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+// Écran de démarrage : Kami-sama animé surgit, puis on file vers le fil (ou l'accueil si pas connecté).
+import { router } from 'expo-router';
+import { useEffect } from 'react';
+import { View } from 'react-native';
+import Animated, { FadeIn, FadeInUp, ZoomIn } from 'react-native-reanimated';
 import { Kami, T } from '@/components/ui';
+import { auth } from '@/lib/auth';
+import { DEMO } from '@/lib/config';
 
-// Splash : Kami-sama animé (rebond, clignement, auréole qui flotte) sur fond clair, toucher pour commencer.
 export default function Splash() {
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      if (DEMO) return router.replace('/bienvenue');
+      const s = await auth.getSession().catch(() => null);
+      router.replace(s?.data ? '/feed' : '/bienvenue');
+    }, 1600);
+    return () => clearTimeout(t);
+  }, []);
   return (
-    <SafeAreaView className="flex-1 bg-background">
-      <Link href="/bienvenue" asChild>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Toucher pour commencer"
-          className="flex-1"
-        >
-          <View className="flex-1 items-center justify-center gap-4 px-8">
-            <Kami size={220} label="Kami-sama, la mascotte de Tomodachi" />
-            <T variant="display" className="text-ink">
-              Tomodachi
-            </T>
-            <T variant="title-3" className="text-ink-muted">
-              友達 · le réseau des otakus
-            </T>
-            <View className="mt-6 flex-row gap-2" importantForAccessibility="no-hide-descendants">
-              <View className="h-3 w-3 rounded-pill bg-primary" />
-              <View className="h-3 w-3 rounded-pill bg-primary opacity-50" />
-              <View className="h-3 w-3 rounded-pill bg-primary opacity-25" />
-            </View>
-          </View>
-          <View className="items-center px-6 pb-14">
-            <View className="min-h-11 justify-center px-3">
-              <T variant="button" className="text-ink">
-                Toucher pour commencer
-              </T>
-            </View>
-          </View>
-        </Pressable>
-      </Link>
-    </SafeAreaView>
+    <View className="flex-1 items-center justify-center bg-background">
+      <Animated.View entering={ZoomIn.springify().damping(9)}>
+        <Kami mood="joie" size={190} />
+      </Animated.View>
+      <Animated.View entering={FadeInUp.delay(300)}>
+        <T variant="display" className="mt-2">Tomodachi</T>
+      </Animated.View>
+      <Animated.View entering={FadeIn.delay(600)}>
+        <T className="mt-1 text-ink-muted">Le réseau social des otakus</T>
+      </Animated.View>
+    </View>
   );
 }

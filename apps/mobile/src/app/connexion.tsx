@@ -1,80 +1,36 @@
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
-import { PasswordInput } from '@/components/controls';
-import { Screen } from '@/components/layout';
-import {
-  AppBar,
-  Button,
-  Divider,
-  Field,
-  IconButton,
-  Input,
-  Kami,
-  T,
-  TextLink,
-} from '@/components/ui';
+import { AuthScreen, authError, Divider, SocialButtons } from '@/components/auth';
+import { Button, Field, LinkText, T } from '@/components/ui';
+import { auth } from '@/lib/auth';
+import { DEMO } from '@/lib/config';
 
-export default function Connexion() {
+export default function Login() {
+  const [id, setId] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if (DEMO) return router.replace('/feed');
+    setBusy(true);
+    setError(null);
+    const res = id.includes('@') ? await auth.signIn.email({ email: id.trim(), password }) : await auth.signIn.username({ username: id.trim(), password });
+    setBusy(false);
+    if (res.error) return setError(authError(res.error));
+    if ((res.data as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect) return router.push('/deux-facteurs');
+    router.replace('/feed');
+  };
   return (
-    <Screen
-      header={
-        <AppBar>
-          <IconButton icon="arrow-left" label="Retour" href="/bienvenue" />
-        </AppBar>
-      }
-      contentClassName="gap-4 px-5 pt-0"
-    >
-      <View className="flex-row items-center gap-4">
-        <Kami size={76} />
-        <View className="flex-1 gap-1">
-          <T variant="title-1">Okaeri !</T>
-          <T className="text-ink-muted">Content de te revoir, nakama.</T>
-        </View>
-      </View>
-      <Field label="Email ou pseudo">
-        <Input
-          icon="user"
-          defaultValue="ren_sensei"
-          accessibilityLabel="Email ou pseudo"
-          autoCapitalize="none"
-          autoComplete="username"
-          focused
-        />
-      </Field>
-      <Field label="Mot de passe">
-        <PasswordInput defaultValue="motdepasse12" />
-      </Field>
-      <Link
-        href="/mot-de-passe"
-        accessibilityRole="link"
-        className="min-h-8 self-end py-1.5 font-nunito-extrabold text-body-sm text-primary"
-      >
-        Mot de passe oublié ?
-      </Link>
-      <Button href="/deux-facteurs" block>
-        Se connecter
-      </Button>
-      <View className="flex-row items-center gap-2.5">
-        <Divider className="flex-1" />
-        <T variant="label" className="text-ink-muted">
-          ou
-        </T>
-        <Divider className="flex-1" />
-      </View>
-      <Button href="/feed" variant="discord" block icon="discord-logo">
-        Continuer avec Discord
-      </Button>
-      <View className="flex-row gap-2.5">
-        <Button href="/feed" variant="secondary" icon="google-logo" className="flex-1">
-          Google
-        </Button>
-        <Button href="/feed" variant="secondary" icon="apple-logo" className="flex-1">
-          Apple
-        </Button>
-      </View>
-      <T variant="body-sm" className="mt-auto pt-4 text-center text-ink-muted">
-        Pas encore de compte ? <TextLink href="/inscription">S&apos;inscrire</TextLink>
-      </T>
-    </Screen>
+    <AuthScreen title="Bon retour !" sub="Kami-sama t’attendait." mood="clin" jp="おかえり">
+      <SocialButtons />
+      <Divider />
+      <Field label="Email ou pseudo" value={id} onChangeText={setId} autoCapitalize="none" autoComplete="username" textContentType="username" />
+      <Field label="Mot de passe" value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password" textContentType="password" />
+      <View className="-mt-2 items-end"><LinkText href="/mot-de-passe">Mot de passe oublié ?</LinkText></View>
+      {error && <T weight="semibold" className="text-body-sm text-danger">{error}</T>}
+      <Button size="lg" onPress={submit} loading={busy}>Se connecter</Button>
+      <View className="flex-row justify-center gap-1 pt-2"><T variant="body-sm" className="text-ink-muted">Pas encore de compte ?</T><LinkText href="/inscription">S’inscrire</LinkText></View>
+    </AuthScreen>
   );
 }

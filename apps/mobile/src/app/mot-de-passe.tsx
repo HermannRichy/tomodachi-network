@@ -1,61 +1,45 @@
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
-import { Icon } from '@/components/icon';
-import { Screen } from '@/components/layout';
-import { AppBar, Button, Card, Field, IconButton, Input, T, TextLink, Tile } from '@/components/ui';
+import { AuthScreen, authError } from '@/components/auth';
+import { Button, Field, T } from '@/components/ui';
+import { auth } from '@/lib/auth';
+import { API_URL, DEMO } from '@/lib/config';
 
-export default function MotDePasse() {
-  const [sent, setSent] = useState(false);
+export default function Password() {
+  const { token } = useLocalSearchParams<{ token?: string }>();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const request = async () => {
+    if (!DEMO) {
+      const res = await auth.requestPasswordReset({ email: email.trim(), redirectTo: `${process.env.EXPO_PUBLIC_WEB_URL ?? API_URL}/mot-de-passe` });
+      if (res.error) return setError(authError(res.error));
+    }
+    setDone(true);
+  };
+  const reset = async () => {
+    const res = await auth.resetPassword({ newPassword: password, token: token! });
+    if (res.error) return setError(authError(res.error));
+    router.replace('/connexion');
+  };
   return (
-    <Screen
-      header={
-        <AppBar>
-          <IconButton icon="arrow-left" label="Retour" href="/connexion" />
-        </AppBar>
-      }
-      contentClassName="gap-5 px-5"
-    >
-      <View className="items-center gap-3">
-        <Tile icon="key" tone="gold" size={88} />
-        <T variant="title-1" className="text-center">
-          Mot de passe oublié ?
-        </T>
-        <T className="text-center text-ink-muted">
-          Pas de panique. Donne ton email, on t&apos;envoie un lien pour en choisir un nouveau.
-        </T>
-      </View>
-      <Field label="Email">
-        <Input
-          icon="envelope-simple"
-          defaultValue="ren@exemple.com"
-          accessibilityLabel="Email"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          focused={!sent}
-        />
-      </Field>
-      {!sent ? (
-        <Button block onPress={() => setSent(true)}>
-          Envoyer le lien
-        </Button>
+    <AuthScreen title="Mot de passe oublié" sub="Ça arrive même aux plus grands senpai." mood="question" jp="パスワード">
+      {token ? (
+        <>
+          <Field label="Nouveau mot de passe" value={password} onChangeText={setPassword} secureTextEntry />
+          {error && <T weight="semibold" className="text-body-sm text-danger">{error}</T>}
+          <Button size="lg" onPress={reset}>Changer le mot de passe</Button>
+        </>
+      ) : done ? (
+        <T className="text-center text-ink-muted">Si un compte existe pour {email}, un lien de réinitialisation vient de partir.</T>
       ) : (
         <>
-          <Card variant="gold">
-            <View className="flex-row items-center gap-2.5" accessibilityLiveRegion="polite">
-              <Icon name="check-circle" className="text-success" />
-              <T variant="title-3">Lien envoyé</T>
-            </View>
-            <T variant="body-sm">Regarde ta boîte mail. Le lien reste valable 30 minutes.</T>
-          </Card>
-          <Button href="/connexion" variant="secondary" block>
-            Retour à la connexion
-          </Button>
+          <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
+          {error && <T weight="semibold" className="text-body-sm text-danger">{error}</T>}
+          <Button size="lg" onPress={request}>Envoyer le lien</Button>
         </>
       )}
-      <T variant="body-sm" className="mt-auto pt-4 text-center text-ink-muted">
-        Tu n&apos;as plus accès à cet email ?{' '}
-        <TextLink href="/mot-de-passe">Contacter le support</TextLink>
-      </T>
-    </Screen>
+    </AuthScreen>
   );
 }

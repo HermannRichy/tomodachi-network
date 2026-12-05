@@ -1,100 +1,37 @@
-import { Link } from 'expo-router';
+import { useApi, useWatchlist } from '@tomodachi/client';
+import type { WatchlistItem } from '@tomodachi/types';
+import { useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
-import { upNext, watchlist } from '@tomodachi/fixtures';
-import { SegTabs } from '@/components/controls';
-import { Icon } from '@/components/icon';
-import { Screen } from '@/components/layout';
-import {
-  AppBar,
-  AppBarTitle,
-  Bar,
-  Button,
-  Card,
-  Grid,
-  IconButton,
-  Poster,
-  SectionHeader,
-  T,
-} from '@/components/ui';
+import { Pressable, View } from 'react-native';
+import { Screen } from '@/components/glass';
+import { Empty, Glass, IconButton, Img, JpMark, Progress, T, Tabs, TopBar } from '@/components/ui';
+import { thump } from '@/lib/haptics';
 
 export default function Watchlist() {
-  const [eps, setEps] = useState(() => watchlist.map((w) => w.episode));
+  const list = useWatchlist();
+  const api = useApi();
+  const qc = useQueryClient();
+  const [tab, setTab] = useState<WatchlistItem['status']>('watching');
+  const items = (list.data ?? []).filter((w) => w.status === tab);
   return (
-    <Screen
-      header={
-        <AppBar>
-          <IconButton icon="arrow-left" label="Retour" href="/profil" />
-          <AppBarTitle>Mon visionnage</AppBarTitle>
-          <IconButton icon="plus" label="Ajouter un anime" href="/explorer" />
-        </AppBar>
-      }
-      contentClassName="pt-1"
-    >
-      <SegTabs tabs={['En cours · 3', 'Terminés · 148', 'À voir · 12']} label="Listes" />
-      <Card variant="primary" tight row>
-        <Icon name="film-strip" size={32} className="text-on-primary" />
-        <View className="flex-1 gap-1">
-          <T weight={800} className="text-on-primary">
-            Cette semaine
-          </T>
-          <T variant="body-sm" className="text-on-primary opacity-90 tabular-nums">
-            9 épisodes · 3 h 36 · +90 EXP
-          </T>
-        </View>
-      </Card>
-      <View className="gap-2.5">
-        {watchlist.map((w, i) => {
-          const ep = eps[i]!;
-          return (
-            <Card key={w.anime.id} tight row>
-              <Poster
-                tone={w.anime.tone}
-                href={`/anime/${w.anime.id}`}
-                label={w.anime.title}
-                className="w-[60px] p-0"
-              />
-              <View className="flex-1 gap-1.5">
-                <Link
-                  href={`/anime/${w.anime.id}`}
-                  accessibilityRole="link"
-                  className="font-nunito-extrabold text-body text-ink"
-                >
-                  {w.anime.title}
-                </Link>
-                <T variant="caption" className="text-ink-muted tabular-nums">
-                  Épisode {ep} / {w.anime.episodes} · {w.next}
-                </T>
-                <Bar
-                  value={(ep / w.anime.episodes) * 100}
-                  variant="watch"
-                  size="thin"
-                  label={`Progression ${w.anime.title}`}
-                />
-              </View>
-              <Button
-                variant="secondary"
-                size="sm"
-                className="px-3"
-                label="Marquer l'épisode suivant comme vu"
-                disabled={ep >= w.anime.episodes}
-                onPress={() =>
-                  setEps((e) => e.map((v, j) => (j === i ? Math.min(w.anime.episodes, v + 1) : v)))
-                }
-              >
-                +1
-              </Button>
-            </Card>
-          );
-        })}
-      </View>
-      <View className="gap-2">
-        <SectionHeader title="À voir ensuite" href="/explorer" />
-        <Grid cols={3}>
-          {upNext.map((a) => (
-            <Poster key={a.id} tone={a.tone} title={a.title} href={`/anime/${a.id}`} />
-          ))}
-        </Grid>
+    <Screen onRefresh={() => list.refetch()}>
+      <JpMark text="リスト" />
+      <TopBar title="Ma watchlist" />
+      <View className="px-5 pt-2"><Tabs items={[{ id: 'watching', label: 'En cours' }, { id: 'planned', label: 'À voir' }, { id: 'completed', label: 'Terminés' }]} value={tab} onChange={setTab} /></View>
+      <View className="gap-2.5 px-4 pt-4">
+        {items.length === 0 && <Empty mood="question" title="Rien ici" text="Ajoute des animes depuis Explorer." />}
+        {items.map((w) => (
+          <Glass key={w.anime.id} className="flex-row items-center gap-3.5 p-3" radius={24}>
+            <Pressable onPress={() => router.push(`/anime/${w.anime.id}`)}><Img src={w.anime.coverUrl} style={{ width: 64, height: 84, borderRadius: 14 }} /></Pressable>
+            <Pressable className="flex-1" onPress={() => router.push(`/anime/${w.anime.id}`)}>
+              <T weight="bold" numberOfLines={1}>{w.anime.title}</T>
+              <T variant="caption" className="text-ink-muted">Épisode {w.episode}{w.anime.episodes ? ` sur ${w.anime.episodes}` : ''}</T>
+              {w.progress != null && <Progress value={w.progress} className="mt-2 h-1.5" />}
+            </Pressable>
+            {w.status === 'watching' && <IconButton icon="plus" label="Épisode vu" variant="primary" weight="bold" onPress={async () => { thump(); await api.nextEpisode(w.anime.id); void qc.invalidateQueries({ queryKey: ['watchlist'] }); }} />}
+          </Glass>
+        ))}
       </View>
     </Screen>
   );
