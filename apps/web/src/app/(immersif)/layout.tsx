@@ -1,4 +1,4 @@
-// Écrans plein écran : appels, live, watch party, quiz, niveau supérieur, modération.
+// Plein écran : watch party, appels, live, montée de niveau, modération.
 export default function ImmersiveLayout({ children }: LayoutProps<'/'>) {
-  return <div className="flex min-h-dvh flex-col">{children}</div>;
+  return <div className="relative mx-auto flex min-h-dvh w-full max-w-[640px] flex-col">{children}</div>;
 }

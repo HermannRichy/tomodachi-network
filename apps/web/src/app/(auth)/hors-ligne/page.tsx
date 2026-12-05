@@ -1,20 +1,14 @@
-import type { Metadata } from 'next';
-import { Kami, Speech } from '@/components/ui';
-import { RetryButton } from './retry';
+'use client';
+import { Button, JpMark, Kami } from '@/components/ui';
 
-export const metadata: Metadata = { title: 'Hors ligne' };
-
-// Affichée par le service worker quand il n'y a pas de connexion.
-export default function HorsLigne() {
+export default function OfflinePage() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-10 text-center">
-      <Speech className="max-w-[280px]">Pas de réseau, nakama. Je garde la place au chaud.</Speech>
-      <Kami size={150} mood="dodo" alt="Kami-sama dort" />
-      <h1 className="text-title-1">Tu es hors ligne</h1>
-      <p className="text-body text-ink-muted">
-        Reconnecte-toi pour retrouver ton feed, tes messages et ta guild.
-      </p>
-      <RetryButton />
-    </main>
+    <div className="flex min-h-dvh flex-col items-center justify-center px-8 text-center">
+      <JpMark text="オフライン" />
+      <Kami mood="dodo" size={190} />
+      <h1 className="font-display mt-2 text-title">Pas de connexion</h1>
+      <p className="mt-2 max-w-xs text-body text-ink-muted">Kami-sama fait une sieste en attendant le réseau. Vérifie ton Wi-Fi ou tes données mobiles.</p>
+      <Button size="lg" className="mt-6" icon="arrows-clockwise" onClick={() => location.reload()}>Réessayer</Button>
+    </div>
   );
 }

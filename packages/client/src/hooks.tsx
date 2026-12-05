@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { PostView, ReactionKind } from '@tomodachi/types';
-import type { FeedFilter, TomoApi } from './api.js';
+import type { FeedFilter, TomoApi } from './api';
 
 const ApiContext = createContext<TomoApi | null>(null);
 

@@ -1,72 +1,34 @@
-import type { Metadata } from 'next';
-import { fr, levelUp as l } from '@tomodachi/fixtures';
-import { Icon } from '@/components/icon';
-import { RewardEffects } from '@/components/motion';
-import { Bar, Button, Card, IconButton, Kami, SectionTitle, Tile } from '@/components/ui';
+'use client';
+import { useMe } from '@tomodachi/client';
+import { Button, Kami, Progress } from '@/components/ui';
 
-export const metadata: Metadata = { title: 'Niveau supérieur' };
+const CONFETTI = Array.from({ length: 28 }, (_, i) => ({ x: (i * 37) % 100, d: (i % 7) * 0.12, s: 6 + (i % 4) * 3, c: ['#8443FF', '#D6D0F9', '#FFFFFF', '#6A2EE6'][i % 4] }));
 
-export default function Niveau() {
+/** Montée de niveau : Kami-sama en joie, confettis, récompense. */
+export default function LevelUpPage() {
+  const me = useMe();
+  const m = me.data;
+  const lp = m?.levelProgress;
   return (
-    <div className="flex flex-1 flex-col bg-primary text-on-primary">
-      <RewardEffects />
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
-        <header className="flex min-h-[52px] items-center justify-end px-2">
-          <IconButton icon="x" label="Fermer" href="/feed" className="hover:bg-on-primary/10" />
-        </header>
-        <main className="flex flex-1 flex-col gap-5 px-6 pb-10">
-          <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
-            <div
-              className="flex animate-pop items-center gap-2 text-gold [animation-delay:500ms]"
-              aria-hidden
-            >
-              <Icon name="sparkle" size={20} />
-              <Icon name="star" fill size={32} />
-              <Icon name="sparkle" size={20} />
-            </div>
-            <span className="animate-pop">
-              <Kami size={170} mood="joie" alt="Kami-sama te félicite" />
-            </span>
-            <p className="text-label tracking-[0.08em] opacity-85">NIVEAU SUPÉRIEUR</p>
-            <h1 className="animate-pop text-hero [animation-delay:250ms]">{l.level}</h1>
-            <p className="animate-enter text-title-3 [animation-delay:400ms]">{l.rank}</p>
-            <div className="mt-2 flex w-full flex-col gap-1.5">
-              <Bar
-                value={(l.exp / l.expNext) * 100}
-                variant="exp"
-                size="thick"
-                label="Progression vers le niveau 14"
-              />
-              <span className="flex justify-between text-caption tabular-nums opacity-90">
-                <span>
-                  {l.exp} / {fr(l.expNext)} EXP
-                </span>
-                <span>Niveau {l.level + 1}</span>
-              </span>
-            </div>
-          </div>
-          <Card>
-            <SectionTitle>Récompenses</SectionTitle>
-            {l.rewards.map((r, i) => (
-              <div
-                key={r.label}
-                className="flex animate-enter items-center gap-2.5"
-                style={{ animationDelay: `${700 + i * 120}ms` }}
-              >
-                <Tile icon={r.icon} tone={r.tone} size={40} />
-                <span className="flex-1 text-body-sm font-extrabold">{r.label}</span>
-              </div>
-            ))}
-          </Card>
-          <div className="grid grid-cols-2 gap-2.5">
-            <Button variant="secondary" icon="share-network">
-              Partager
-            </Button>
-            <Button href="/feed" variant="gold">
-              Continuer
-            </Button>
-          </div>
-        </main>
+    <div className="relative flex min-h-dvh flex-col items-center overflow-hidden bg-[radial-gradient(circle_at_50%_30%,#8443FF,#11133C_70%)] px-6 text-center text-white">
+      <style>{'@keyframes fall{from{transform:translateY(-10vh) rotate(0)}to{transform:translateY(110vh) rotate(540deg)}}'}</style>
+      {CONFETTI.map((c, i) => (
+        <span key={i} aria-hidden className="absolute top-0 rounded-[2px]" style={{ left: `${c.x}%`, width: c.s, height: c.s * 1.6, background: c.c, animation: `fall ${2.6 + c.d * 4}s linear ${c.d}s infinite` }} />
+      ))}
+      <p className="font-jp mt-[max(env(safe-area-inset-top),56px)] text-[18px] tracking-[.3em] text-[#D6D0F9]">レベルアップ</p>
+      <Kami mood="joie" size={210} className="mt-2" />
+      <p className="text-overline tracking-[.14em] text-[#D6D0F9] uppercase">Niveau atteint</p>
+      <p className="font-display text-[96px] leading-none font-bold" style={{ textShadow: '0 10px 40px rgba(132,67,255,.8)' }}>{m?.level ?? '…'}</p>
+      <p className="mt-3 max-w-xs text-body text-[#E9E6FF]">Kami-sama t’offre <b className="text-white">50 pièces</b>.{(m?.level ?? 0) >= 10 ? ' Tu peux maintenant fonder une guild et devenir senpai.' : ''}</p>
+      {lp && (
+        <div className="mt-6 w-full max-w-xs">
+          <Progress value={lp.current / lp.needed} tone="white" />
+          <p className="mt-2 text-caption text-[#D6D0F9]">{lp.current} / {lp.needed} EXP vers le niveau {lp.level + 1}</p>
+        </div>
+      )}
+      <div className="mt-auto flex w-full max-w-xs flex-col gap-2.5 pb-[max(env(safe-area-inset-bottom),32px)]">
+        <Button variant="white" size="lg" href="/profil">Voir ma carte</Button>
+        <Button variant="ghost" size="lg" href="/feed" className="text-white hover:bg-white/10">Continuer</Button>
       </div>
     </div>
   );

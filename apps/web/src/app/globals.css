@@ -1,229 +1,162 @@
 @import 'tailwindcss';
 @import '@tomodachi/design-tokens/theme.css';
+@import '@fontsource-variable/unbounded/wght.css';
+@import '@fontsource-variable/plus-jakarta-sans/wght.css';
+@import '@fontsource/zen-kaku-gothic-new/700.css';
 
-/* Les sources Tailwind des packages partagés, si on y met des composants plus tard. */
-@source '../../../../packages';
+@source '../../../../packages/client/src';
 
-@layer base {
-  :where(a, button, input, textarea, [tabindex]):focus-visible {
-    outline: 3px solid var(--tomo-primary);
-    outline-offset: 2px;
-  }
-  button:not(:disabled),
-  [role='button'] {
-    cursor: pointer;
+:root {
+  --font-display-face: 'Unbounded Variable';
+  --font-text: 'Plus Jakarta Sans Variable';
+  --font-jp-face: 'Zen Kaku Gothic New';
+  --slime: radial-gradient(circle at 32% 26%, #c9b2ff 0%, #9a66ff 38%, #8443ff 62%, #5a1fd4 100%);
+  --scrim: rgba(17, 19, 60, 0.4);
+}
+
+@theme inline {
+  --color-glass: var(--tomo-glass);
+  --color-glass-border: var(--tomo-glass-border);
+  --animate-pop: pop 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  --animate-enter: enter 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-fade: fade 0.3s ease both;
+  --animate-bob: bob 2.6s ease-in-out infinite;
+  --animate-shine: shine 3.6s ease-in-out infinite;
+  --animate-shake: shake 0.4s ease both;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+button {
+  cursor: pointer;
+}
+::selection {
+  background: var(--tomo-lilac);
+}
+
+/* Verre : le fond reste lisible à travers un voile clair et flou. */
+@utility glass {
+  background: var(--tomo-glass);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--tomo-glass-border);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 70%, transparent), var(--tomo-glass-shadow);
+}
+.dark .glass {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), var(--tomo-glass-shadow);
+}
+/* Verre sombre (barres sur les photos, vidéo). */
+@utility glass-night {
+  background: rgba(17, 19, 60, 0.88);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+/* Verre clair posé sur une photo. */
+@utility glass-light {
+  background: rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+@utility slime {
+  background: var(--slime);
+  box-shadow: 0 14px 30px rgba(106, 46, 230, 0.42), inset 0 2px 6px rgba(255, 255, 255, 0.35), inset 0 -6px 12px rgba(40, 10, 120, 0.25);
+}
+/* Texte japonais vertical en marge des écrans. */
+@utility jp-vertical {
+  font-family: var(--font-jp);
+  writing-mode: vertical-rl;
+  letter-spacing: 0.32em;
+}
+@utility font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
   }
 }
 
-/* Animations et micro-interactions. Durées : voir `motion` dans packages/design-tokens/src/kami.ts. */
-@theme {
-  --animate-pop: pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  --animate-shake: shake 420ms ease-in-out;
-  --animate-enter: enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-page: enter 240ms cubic-bezier(0.22, 1, 0.36, 1);
-  --animate-reveal: reveal 360ms ease-out both;
-  --animate-card-in: card-in 380ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
-  --animate-ping-soft: ping-soft 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
-  --animate-ripple: ripple 2.4s ease-out infinite;
-  --animate-float-up: float-up 1100ms ease-out forwards;
-  --animate-burst: burst 520ms ease-out forwards;
-  --animate-bar: bar-grow 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-confetti: confetti 2600ms cubic-bezier(0.25, 0.6, 0.4, 1) forwards;
-  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
-
-  @keyframes pop {
-    0% {
-      transform: scale(0.6);
-      opacity: 0;
-    }
-    60% {
-      transform: scale(1.12);
-      opacity: 1;
-    }
-    100% {
-      transform: none;
-      opacity: 1;
-    }
-  }
-  @keyframes shake {
-    0%,
-    100% {
-      transform: none;
-    }
-    20%,
-    60% {
-      transform: translateX(-6px);
-    }
-    40%,
-    80% {
-      transform: translateX(6px);
-    }
-  }
-  @keyframes enter {
-    from {
-      transform: translateY(10px);
-      opacity: 0;
-    }
-    to {
-      transform: none;
-      opacity: 1;
-    }
-  }
-  @keyframes reveal {
-    from {
-      filter: blur(8px);
-      opacity: 0;
-    }
-    to {
-      filter: none;
-      opacity: 1;
-    }
-  }
-  @keyframes card-in {
-    from {
-      transform: translateX(40px) rotate(4deg);
-      opacity: 0;
-    }
-    to {
-      transform: none;
-      opacity: 1;
-    }
-  }
-  @keyframes ping-soft {
-    0% {
-      transform: scale(1);
-      opacity: 0.7;
-    }
-    80%,
-    100% {
-      transform: scale(2.4);
-      opacity: 0;
-    }
-  }
-  @keyframes ripple {
-    0% {
-      transform: scale(0.85);
-      opacity: 0.55;
-    }
-    100% {
-      transform: scale(1.35);
-      opacity: 0;
-    }
-  }
-  @keyframes float-up {
-    0% {
-      transform: translateY(0) scale(0.6);
-      opacity: 0;
-    }
-    15% {
-      transform: translateY(-12px) scale(1.1);
-      opacity: 1;
-    }
-    100% {
-      transform: translateY(-120px) translateX(var(--drift, 0px)) scale(1);
-      opacity: 0;
-    }
-  }
-  @keyframes burst {
-    0% {
-      transform: translate(0, 0) scale(1);
-      opacity: 1;
-    }
-    100% {
-      transform: translate(var(--bx), var(--by)) scale(0.2);
-      opacity: 0;
-    }
-  }
-  @keyframes bar-grow {
-    from {
-      width: 0;
-    }
-  }
-  @keyframes confetti {
-    0% {
-      transform: translate3d(0, -10vh, 0) rotate(0);
-      opacity: 1;
-    }
-    85% {
-      opacity: 1;
-    }
-    100% {
-      transform: translate3d(var(--drift, 0px), 105vh, 0) rotate(var(--spin, 540deg));
-      opacity: 0;
-    }
-  }
-  @keyframes shimmer {
-    0%,
-    100% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.45;
-    }
-  }
-  @keyframes kami-bounce {
-    0%,
-    100% {
-      transform: none;
-    }
-    40% {
-      transform: translateY(-3%) scale(0.98, 1.03);
-    }
-    60% {
-      transform: translateY(0) scale(1.03, 0.97);
-    }
-  }
-  @keyframes kami-blink {
-    0%,
-    92%,
-    98%,
-    100% {
-      opacity: 0;
-    }
-    93%,
-    97% {
-      opacity: 1;
-    }
-  }
-  @keyframes kami-float {
-    0%,
-    100% {
-      transform: none;
-    }
-    50% {
-      transform: translateY(-4%);
-    }
-  }
+@keyframes pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes enter {
+  from { transform: translateY(14px); opacity: 0; }
+}
+@keyframes fade {
+  from { opacity: 0; }
+}
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes shine {
+  0% { transform: translateX(-140%) rotate(20deg); }
+  100% { transform: translateX(240%) rotate(20deg); }
+}
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+@keyframes fly {
+  from { transform: translateX(100vw); }
+  to { transform: translateX(-120%); }
+}
+@keyframes burst {
+  0% { transform: scale(0.3); opacity: 0; }
+  20% { transform: scale(1.06); opacity: 1; }
+  80% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.1); opacity: 0; }
+}
+@keyframes stamp {
+  0% { transform: translate(-50%, -50%) rotate(-10deg) scale(2.4); opacity: 0; }
+  25% { transform: translate(-50%, -50%) rotate(-10deg) scale(0.92); opacity: 1; }
+  35% { transform: translate(-50%, -50%) rotate(-10deg) scale(1); }
+  85% { opacity: 1; }
+  100% { transform: translate(-50%, -50%) rotate(-10deg) scale(1); opacity: 0; }
+}
+@keyframes jolt {
+  0%, 100% { transform: none; }
+  20% { transform: translate(3px, -2px) rotate(-0.6deg); }
+  40% { transform: translate(-3px, 2px) rotate(0.5deg); }
+  60% { transform: translate(2px, 1px); }
+}
+@keyframes peek {
+  0%, 100% { transform: translateX(70%) rotate(-90deg); }
+  15%, 85% { transform: translateX(28%) rotate(-90deg); }
+}
+@keyframes kami-blink {
+  0%, 92%, 100% { opacity: 0; }
+  94%, 97% { opacity: 1; }
+}
+@keyframes kami-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4%); }
+}
+@keyframes kami-shadow {
+  0%, 100% { transform: scaleX(1); opacity: 1; }
+  50% { transform: scaleX(0.9); opacity: 0.75; }
+}
+@keyframes kami-halo {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-3%) rotate(2deg); }
 }
 
-@layer components {
-  .kami-body {
-    transform-origin: 50% 80%;
-    animation: kami-bounce 2400ms ease-in-out infinite;
-  }
-  .kami-blink {
-    opacity: 0;
-    animation: kami-blink 4200ms linear infinite;
-  }
-  .kami-halo {
-    transform-origin: center;
-    animation: kami-float 3000ms ease-in-out infinite;
-  }
-  .kami-still .kami-body,
-  .kami-still .kami-blink,
-  .kami-still .kami-halo {
-    animation: none;
-  }
-}
-
-/* Mouvement réduit : les animations deviennent instantanées, rien ne boucle. */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  ::before,
-  ::after {
-    animation-duration: 1ms !important;
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    animation-delay: 0ms !important;
-    transition-duration: 1ms !important;
+    transition-duration: 0.01ms !important;
   }
 }

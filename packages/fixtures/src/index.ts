@@ -84,6 +84,10 @@ export const posts: PostView[] = [
     animes: [animes.fuji], hashtags: ['AutomneDesYokai'], reactions: R(41, 77), reactedBy: ['Mika'], commentCount: 9, createdAt: ago(60 * 9),
   }),
   post({
+    id: 'p-shin', author: users.shin, text: 'Premier pèlerinage au Fuji. Le décor de l’opening est encore plus beau en vrai. #AutomneDesYokai', media: [{ id: 'm6', url: a('fuji') }, { id: 'm7', url: a('torii') }], layout: 'manga',
+    hashtags: ['AutomneDesYokai'], reactions: R(64, 21, 1), reactedBy: ['Aïko', 'Yuna'], commentCount: 7, isMine: true, createdAt: ago(60 * 26),
+  }),
+  post({
     id: 'p-guild', author: users.kenji, text: 'Watch party ce soir 21 h pour l’épisode 9. Qui est chaud ?', visibility: 'guild', guild: sakura,
     reactions: R(23), reactedBy: ['Aïko'], commentCount: 6, createdAt: ago(60 * 11),
   }),

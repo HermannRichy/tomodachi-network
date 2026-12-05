@@ -1,9 +1,8 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
-  cacheComponents: true,
-  partialPrefetching: true,
-  transpilePackages: ['@tomodachi/design-tokens', '@tomodachi/fixtures'],
+  transpilePackages: ['@tomodachi/design-tokens', '@tomodachi/fixtures', '@tomodachi/client'],
+  images: { unoptimized: true },
   // Le service worker doit toujours être relu pour que les mises à jour arrivent.
   async headers() {
     return [
@@ -17,6 +16,13 @@ const nextConfig: NextConfig = {
     ];
   },
   turbopack: {
+    // Le paquet partagé @tomodachi/client a ses propres copies de développement : on force celles du web
+    // pour n'avoir qu'un seul React et un seul React Query.
+    resolveAlias: {
+      react: './node_modules/react',
+      'react-dom': './node_modules/react-dom',
+      '@tanstack/react-query': './node_modules/@tanstack/react-query',
+    },
     rules: {
       '*.css': {
         loaders: ['@tailwindcss/turbopack'],

@@ -1,944 +1,318 @@
-// Composants du design system Tomodachi pour le web (voir docs/design-system).
-// Toutes les couleurs, tailles de texte et rayons viennent des tokens : aucune valeur en dur.
+// Composants de base du design system V3 : verre, boutons pilule, avatars, Kami-sama, titres.
 import Link from 'next/link';
-import type { ComponentProps, ReactNode } from 'react';
-import type { Tone } from '@tomodachi/fixtures';
+import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 import { extendTailwindMerge } from 'tailwind-merge';
+import { kamiLayers, kamiMoodLabel, type KamiMood } from '@tomodachi/design-tokens';
+import { src as resolve } from '@/lib/asset';
 import { Icon, type IconName } from './icon';
-import type { KamiMood } from '@tomodachi/design-tokens';
-import { KamiImage } from './kami';
 
-// Fusionne les classes : la dernière l'emporte (className passé à un composant > style par défaut).
-const merge = extendTailwindMerge({
+// tailwind-merge doit connaître les styles de texte et les couleurs du design system,
+// sinon « text-caption text-ink-muted » serait vu comme deux couleurs et la taille disparaîtrait.
+const twMerge = extendTailwindMerge({
   extend: {
     theme: {
-      text: [
-        'hero',
-        'display',
-        'title-1',
-        'title-2',
-        'title-3',
-        'body',
-        'body-sm',
-        'button',
-        'label',
-        'caption',
-      ],
-      radius: ['pill'],
+      text: ['display', 'title', 'heading', 'body', 'body-sm', 'label', 'caption', 'overline'],
+      color: ['background', 'surface', 'lilac', 'primary', 'primary-strong', 'primary-soft', 'on-primary', 'ink', 'ink-muted', 'line', 'night', 'on-night', 'danger', 'glass', 'glass-border'],
+      radius: ['sm', 'md', 'lg', 'xl', '2xl', 'pill'],
     },
   },
 });
-export const cx = (...c: (string | false | null | undefined)[]) =>
-  merge(c.filter(Boolean).join(' '));
+export const cx = (...c: (string | false | null | undefined)[]) => twMerge(c.filter(Boolean).join(' '));
 
-// Boutons à relief : bord inférieur de 4 px, le bouton descend à l'appui.
+/* ------------------------------------------------------------------ Kami-sama */
 
-const buttonVariants = {
-  primary: 'bg-primary text-on-primary border-b-4 border-primary-depth',
-  sakura: 'bg-sakura text-on-sakura border-b-4 border-sakura-depth',
-  gold: 'bg-gold text-on-gold border-b-4 border-gold-depth',
-  danger: 'bg-danger text-on-danger border-b-4 border-danger-depth',
-  secondary: 'bg-surface text-primary border-2 border-b-4 border-border border-b-border-depth',
-  'secondary-danger':
-    'bg-surface text-danger border-2 border-b-4 border-border border-b-border-depth',
-  ghost: 'bg-transparent text-primary min-h-11 px-3 hover:bg-primary-soft',
-  discord: 'bg-discord text-on-media border-b-4 border-discord-depth',
-  glass: 'bg-on-media/15 text-on-media hover:bg-on-media/25',
-  hang: 'bg-hang text-on-media border-b-4 border-hang-depth',
-  white: 'bg-on-media text-poster-1 border-b-4 border-on-media-muted',
-};
-const buttonSizes = {
-  md: 'min-h-[52px] px-5 rounded-lg text-button',
-  sm: 'min-h-10 px-3.5 rounded-md text-body-sm font-extrabold',
-  icon: 'size-[52px] rounded-lg',
-  'icon-sm': 'size-11 rounded-md',
-  fab: 'size-10 rounded-pill',
-  round: 'size-16 rounded-pill',
-  'round-sm': 'size-12 rounded-pill',
-  'round-lg': 'size-[76px] rounded-pill',
-};
-
-type ButtonStyle = {
-  variant?: keyof typeof buttonVariants;
-  size?: keyof typeof buttonSizes;
-  block?: boolean;
-  icon?: IconName;
-  iconFill?: boolean;
-  className?: string;
-  children?: ReactNode;
-};
-
-export function buttonClass({ variant = 'primary', size = 'md', block, className }: ButtonStyle) {
-  return cx(
-    'inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap select-none',
-    'transition-transform active:translate-y-1 active:border-b-0 disabled:cursor-not-allowed disabled:opacity-60',
-    buttonVariants[variant],
-    buttonSizes[size],
-    block && 'flex w-full',
-    className,
-  );
-}
-
-const iconSize = (size: ButtonStyle['size']) =>
-  size === 'sm' || size === 'fab'
-    ? 18
-    : size === 'icon-sm'
-      ? 22
-      : size?.startsWith('round')
-        ? size === 'round-sm'
-          ? 22
-          : 28
-        : 20;
-
-export function Button({
-  href,
-  icon,
-  iconFill,
-  children,
-  variant,
-  size,
-  block,
-  className,
-  ...buttonProps
-}: ButtonStyle & { href?: string } & Omit<ComponentProps<'button'>, 'className' | 'children'>) {
-  const content = (
-    <>
-      {icon && <Icon name={icon} size={iconSize(size)} fill={iconFill} />}
-      {children}
-    </>
-  );
-  const cls = buttonClass({ variant, size, block, className });
-  if (href && buttonProps.disabled) {
-    return (
-      <span aria-disabled className={cx(cls, 'pointer-events-none opacity-60')}>
-        {content}
+/** Kami-sama en calques : ombre, corps, clignement, auréole. */
+export function Kami({ mood = 'base', size = 120, animated = true, className, alt, style }: { mood?: KamiMood; size?: number; animated?: boolean; className?: string; alt?: string; style?: CSSProperties }) {
+  const l = kamiLayers(mood);
+  const layer = 'absolute inset-0 h-full w-full select-none';
+  const a = (name: string, dur: number) => (animated ? { animation: `${name} ${dur}ms ease-in-out infinite` } : undefined);
+  return (
+    <span role="img" aria-label={alt ?? kamiMoodLabel[mood]} className={cx('relative inline-block flex-none', className)} style={{ width: size, height: size, ...style }}>
+      {/* eslint-disable @next/next/no-img-element */}
+      <img src={`/kami/${l.shadow}`} alt="" draggable={false} className={layer} style={{ ...a('kami-shadow', 3000), transformOrigin: '50% 90%' }} />
+      <span className={layer} style={a('kami-float', 3000)}>
+        <img src={`/kami/${l.body}`} alt="" draggable={false} className={layer} />
+        {l.blink && <img src={`/kami/${l.blink}`} alt="" draggable={false} className={layer} style={animated ? { animation: 'kami-blink 4200ms linear infinite', opacity: 0 } : { opacity: 0 }} />}
+        <img src={`/kami/${l.halo}`} alt="" draggable={false} className={layer} style={a('kami-halo', 3600)} />
       </span>
-    );
-  }
-  if (href) {
-    return (
-      <Link href={href} className={cls} aria-label={buttonProps['aria-label']}>
-        {content}
-      </Link>
-    );
-  }
-  return (
-    <button type="button" {...buttonProps} className={cls}>
-      {content}
-    </button>
+      {/* eslint-enable @next/next/no-img-element */}
+    </span>
   );
 }
 
-export function IconButton({
-  icon,
-  label,
-  href,
-  dot,
-  fill,
-  className,
-  onClick,
-  size = 24,
-}: {
-  icon: IconName;
-  label: string;
-  href?: string;
-  dot?: boolean;
-  fill?: boolean;
-  className?: string;
-  onClick?: () => void;
-  size?: number;
-}) {
-  const cls = cx(
-    'relative inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-ink/5',
-    className,
+/* ------------------------------------------------------------------ Images */
+
+export function Img({ src, alt = '', className, style }: { src: string | null | undefined; alt?: string; className?: string; style?: CSSProperties }) {
+  const s = resolve(src);
+  if (!s) return <span aria-hidden className={cx('block bg-lilac', className)} style={style} />;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={s} alt={alt} loading="lazy" draggable={false} className={cx('block object-cover', className)} style={style} />;
+}
+
+export function Avatar({ src, size = 40, ring, online, alt = '', className }: { src: string | null | undefined; size?: number; ring?: boolean; online?: boolean; alt?: string; className?: string }) {
+  const dot = Math.max(10, Math.round(size / 4));
+  return (
+    <span className={cx('relative inline-block flex-none', className)} style={{ width: size, height: size }}>
+      <Img src={src} alt={alt} className={cx('h-full w-full rounded-full', ring && 'shadow-[0_0_0_2px_var(--tomo-background),0_0_0_4px_var(--tomo-primary)]')} />
+      {online && <span className="absolute right-0 bottom-0 rounded-full border-2 border-surface bg-primary" style={{ width: dot, height: dot }} aria-label="En ligne" />}
+    </span>
   );
-  const inner = (
-    <>
-      <Icon name={icon} size={size} fill={fill} />
-      {dot && (
-        <span className="absolute top-[9px] right-[9px] size-2.5">
-          <span className="absolute inset-0 animate-ping-soft rounded-pill bg-sakura" />
-          <span className="absolute inset-0 rounded-pill border-2 border-background bg-sakura" />
+}
+
+export function AvatarStack({ srcs, size = 24 }: { srcs: (string | null)[]; size?: number }) {
+  return (
+    <span className="inline-flex">
+      {srcs.map((s, i) => (
+        <span key={i} className="inline-flex rounded-full border-2 border-surface" style={{ marginLeft: i ? -8 : 0 }}>
+          <Avatar src={s} size={size} />
         </span>
-      )}
-    </>
-  );
-  return href ? (
-    <Link href={href} aria-label={label} className={cls}>
-      {inner}
-    </Link>
-  ) : (
-    <button type="button" aria-label={label} className={cls} onClick={onClick}>
-      {inner}
-    </button>
+      ))}
+    </span>
   );
 }
 
-// Cartes et listes
+/* ------------------------------------------------------------------ Boutons */
 
-const cardVariants = {
-  default: 'bg-surface text-ink border-2 border-b-4 border-border border-b-border-depth',
-  primary: 'bg-primary text-on-primary border-b-[6px] border-primary-depth',
-  sakura: 'bg-sakura text-on-sakura border-b-[6px] border-sakura-depth',
-  gold: 'bg-gold-soft text-ink border-2 border-b-4 border-gold border-b-gold-depth',
-  selected: 'bg-primary-soft text-ink border-2 border-b-4 border-primary border-b-primary-depth',
-  danger: 'bg-danger-soft text-danger-ink border-2 border-b-4 border-danger-soft border-b-danger',
+type Variant = 'primary' | 'night' | 'glass' | 'soft' | 'ghost' | 'danger' | 'white';
+const variants: Record<Variant, string> = {
+  primary: 'bg-primary text-on-primary shadow-[0_12px_26px_rgba(132,67,255,.32)] hover:bg-primary-strong dark:hover:bg-primary',
+  night: 'bg-night text-on-night hover:opacity-90 dark:bg-surface dark:border dark:border-line',
+  glass: 'glass text-ink',
+  soft: 'bg-primary-soft text-primary-strong',
+  ghost: 'text-primary-strong hover:bg-primary-soft',
+  danger: 'bg-danger text-white',
+  white: 'bg-white text-[#11133C]',
 };
+const sizes = { sm: 'h-10 px-4 text-[14px]', md: 'h-12 px-6 text-[15px]', lg: 'h-[52px] px-7 text-[15px]' };
 
-export function cardClass(
-  variant: keyof typeof cardVariants = 'default',
-  tight = false,
-  className?: string,
-) {
-  return cx(
-    'flex flex-col rounded-lg',
-    tight ? 'gap-2 p-3' : 'gap-2.5 p-3.5',
-    cardVariants[variant],
-    className,
-  );
-}
+type BtnProps = { variant?: Variant; size?: keyof typeof sizes; icon?: IconName; iconWeight?: 'regular' | 'fill' | 'bold'; block?: boolean; className?: string; children?: ReactNode };
 
-export function Card({
-  variant = 'default',
-  tight,
-  href,
-  className,
-  children,
-  row,
-}: {
-  variant?: keyof typeof cardVariants;
-  tight?: boolean;
-  href?: string;
-  className?: string;
-  children: ReactNode;
-  /** Contenu en ligne (icône, texte, chevron). */
-  row?: boolean;
-}) {
-  const cls = cardClass(variant, tight, cx(row && 'flex-row items-center gap-3', className));
-  return href ? (
-    <Link href={href} className={cx(cls, 'transition-transform hover:-translate-y-0.5')}>
-      {children}
-    </Link>
-  ) : (
-    <div className={cls}>{children}</div>
-  );
-}
-
-export function List({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <div
-      className={cx(
-        'flex flex-col divide-y-2 divide-border overflow-hidden rounded-lg border-2 border-b-4 border-border border-b-border-depth bg-surface',
-        className,
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
-export function ListItem({
-  href,
-  icon,
-  chevron,
-  className,
-  children,
-  onClick,
-}: {
-  href?: string;
-  icon?: IconName;
-  chevron?: boolean;
-  className?: string;
-  children: ReactNode;
-  onClick?: () => void;
-}) {
+export function Button({ variant = 'primary', size = 'md', icon, iconWeight = 'bold', block, className, children, href, ...rest }: BtnProps & ({ href: string } & Omit<ComponentProps<typeof Link>, 'href' | 'className'> | { href?: undefined } & Omit<ComponentProps<'button'>, 'className'>)) {
   const cls = cx(
-    'flex min-h-14 items-center gap-3 px-3.5 py-2.5 text-ink',
-    (href || onClick) && 'transition-colors hover:bg-ink/5',
-    className,
+    'inline-flex items-center justify-center gap-2 rounded-pill font-bold whitespace-nowrap transition-[transform,background-color,opacity] duration-150 active:scale-[.97] disabled:pointer-events-none disabled:opacity-50',
+    variants[variant], sizes[size], block && 'w-full', className,
   );
   const inner = (
     <>
-      {icon && <Icon name={icon} className="text-primary" />}
+      {icon && <Icon name={icon} size={size === 'sm' ? 17 : 19} weight={iconWeight} />}
       {children}
-      {chevron && <Icon name="caret-right" size={20} className="text-ink-muted" />}
     </>
   );
-  if (href) {
-    return (
-      <Link href={href} className={cls}>
-        {inner}
-      </Link>
-    );
-  }
-  if (onClick) {
-    return (
-      <button
-        type="button"
-        onClick={onClick}
-        className={cx(cls, 'w-full cursor-pointer text-left')}
-      >
-        {inner}
-      </button>
-    );
-  }
-  return <div className={cls}>{inner}</div>;
+  if (href !== undefined) return <Link href={href} className={cls} {...(rest as Omit<ComponentProps<typeof Link>, 'href'>)}>{inner}</Link>;
+  return <button type="button" className={cls} {...(rest as ComponentProps<'button'>)}>{inner}</button>;
 }
 
-export function SectionTitle({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <h2
-      className={cx('text-label font-black tracking-[0.06em] text-ink-muted uppercase', className)}
-    >
-      {children}
-    </h2>
-  );
-}
-
-export function SectionHeader({
-  title,
-  href,
-  action = 'Tout voir',
-}: {
-  title: string;
-  href?: string;
-  action?: string;
-}) {
-  return (
-    <div className="flex items-center justify-between">
-      <SectionTitle>{title}</SectionTitle>
-      {href && (
-        <Link href={href} className="text-label text-primary hover:underline">
-          {action}
-        </Link>
-      )}
-    </div>
-  );
-}
-
-// Puces, badges, compteurs
-
-const chipVariants = {
-  default: 'bg-surface border-border text-ink hover:border-border-depth',
-  on: 'bg-primary border-primary text-on-primary',
-  react: 'bg-sakura-soft border-sakura-soft text-sakura-ink',
-  'react-on': 'bg-sakura border-sakura text-on-sakura',
+type IconBtnVariant = 'glass' | 'plain' | 'night' | 'light' | 'soft' | 'primary';
+const iconVariants: Record<IconBtnVariant, string> = {
+  glass: 'glass text-ink',
+  plain: 'text-ink-muted hover:bg-primary-soft',
+  night: 'bg-night text-on-night dark:bg-primary',
+  light: 'glass-light text-white',
+  soft: 'bg-primary-soft text-primary-strong',
+  primary: 'bg-primary text-on-primary',
 };
 
-export function chipClass(
-  variant: keyof typeof chipVariants = 'default',
-  small = false,
-  className?: string,
-) {
-  return cx(
-    'inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-pill border-2 px-3.5 text-body-sm font-extrabold whitespace-nowrap transition-colors',
-    small ? 'min-h-9' : 'min-h-10',
-    chipVariants[variant],
-    className,
-  );
-}
-
-export function Chip({
-  variant = 'default',
-  icon,
-  iconFill,
-  href,
-  small,
-  className,
-  children,
-  label,
-}: {
-  variant?: keyof typeof chipVariants;
-  icon?: IconName;
-  iconFill?: boolean;
-  href?: string;
-  small?: boolean;
-  className?: string;
-  children?: ReactNode;
-  label?: string;
+export function IconButton({ icon, label, href, onClick, variant = 'glass', size = 44, weight = 'regular', className, badge, type = 'button', disabled }: {
+  icon: IconName; label: string; href?: string; onClick?: () => void; variant?: IconBtnVariant; size?: number; weight?: 'regular' | 'fill' | 'bold'; className?: string; badge?: number; type?: 'button' | 'submit'; disabled?: boolean;
 }) {
-  const cls = chipClass(variant, small, className);
+  const cls = cx('relative inline-flex flex-none items-center justify-center rounded-full transition-transform active:scale-95 disabled:opacity-40', iconVariants[variant], className);
+  const style = { width: size, height: size };
   const inner = (
     <>
-      {icon && <Icon name={icon} size={18} fill={iconFill} />}
-      {children}
+      <Icon name={icon} size={Math.round(size / 2)} weight={weight} />
+      {!!badge && (
+        <span className="absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-surface bg-night px-1 text-[10.5px] font-bold text-on-night dark:bg-primary">{badge > 99 ? '99+' : badge}</span>
+      )}
     </>
   );
-  return href ? (
-    <Link href={href} className={cls} aria-label={label}>
-      {inner}
-    </Link>
-  ) : (
-    <span className={cls} aria-label={label}>
-      {inner}
-    </span>
-  );
+  if (href) return <Link href={href} aria-label={label} className={cls} style={style}>{inner}</Link>;
+  return <button type={type} aria-label={label} onClick={onClick} disabled={disabled} className={cls} style={style}>{inner}</button>;
 }
 
-const badgeTones = {
-  gold: 'bg-gold-soft text-gold-ink',
-  official: 'bg-gold text-on-gold',
-  primary: 'bg-primary-soft text-primary-ink',
-  sakura: 'bg-sakura-soft text-sakura-ink',
-  success: 'bg-success-soft text-success-ink',
-  danger: 'bg-danger-soft text-danger-ink',
-  live: 'bg-sakura text-on-sakura',
-  'on-primary': 'bg-primary-depth text-on-primary',
-  'on-sakura': 'bg-sakura-depth text-on-sakura',
-  glass: 'bg-on-media/15 text-on-media',
-  dark: 'bg-scrim/50 text-on-media',
-  hang: 'bg-hang text-on-media',
-};
+/* ------------------------------------------------------------------ Mise en page */
 
-export function Badge({
-  tone = 'gold',
-  icon,
-  large,
-  className,
-  children,
-}: {
-  tone?: keyof typeof badgeTones;
-  icon?: IconName;
-  large?: boolean;
-  className?: string;
-  children: ReactNode;
-}) {
+const blobs = [
+  [[-120, -100, 320, 'var(--tomo-lilac)', 0.55], ['calc(100% - 160px)', 320, 280, 'var(--tomo-primary-soft)', 0.7], [-80, 640, 260, 'var(--tomo-lilac)', 0.45]],
+  [['calc(100% - 190px)', -120, 320, 'var(--tomo-lilac)', 0.55], [-140, 380, 280, 'var(--tomo-primary-soft)', 0.7], ['calc(100% - 170px)', 700, 240, 'var(--tomo-lilac)', 0.45]],
+] as const;
+
+/** Taches de couleur floues derrière le verre (sans elles, le verre n'a rien à flouter). */
+export function Blobs({ variant = 0 }: { variant?: 0 | 1 }) {
   return (
-    <span
-      className={cx(
-        'inline-flex shrink-0 items-center gap-1 rounded-sm whitespace-nowrap',
-        large
-          ? 'px-3 py-1.5 text-body-sm font-extrabold'
-          : 'px-2 py-[3px] text-caption font-extrabold',
-        badgeTones[tone],
-        className,
-      )}
-    >
-      {icon && <Icon name={icon} size={large ? 18 : 14} />}
-      {children}
-    </span>
-  );
-}
-
-export function Count({
-  children,
-  label,
-  dot,
-}: {
-  children?: ReactNode;
-  label?: string;
-  dot?: boolean;
-}) {
-  return (
-    <span
-      aria-label={label}
-      className={cx(
-        'inline-flex shrink-0 items-center justify-center rounded-pill bg-primary text-caption font-extrabold text-on-primary',
-        dot ? 'size-2.5' : 'h-[22px] min-w-[22px] px-1.5',
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
-// Avatars (couleurs fixes, lisibles dans les deux thèmes)
-
-const avatarTones: Record<Tone, string> = {
-  1: 'bg-avatar-1 text-avatar-1-ink',
-  2: 'bg-avatar-2 text-avatar-2-ink',
-  3: 'bg-avatar-3 text-avatar-3-ink',
-  4: 'bg-avatar-4 text-avatar-4-ink',
-  5: 'bg-avatar-5 text-avatar-5-ink',
-  6: 'bg-avatar-6 text-avatar-6-ink',
-};
-const avatarSizes = {
-  xs: 'size-7 text-caption',
-  s: 'size-8 text-label',
-  md: 'size-10 text-body',
-  m: 'size-12 text-title-3',
-  l: 'size-16 text-title-2',
-  xl: 'size-[88px] text-title-1',
-  xxl: 'size-[120px] text-display',
-  call: 'size-[140px] text-display',
-};
-
-export function Avatar({
-  initial,
-  tone,
-  size = 'md',
-  online,
-  ring,
-  className,
-  href,
-  label,
-}: {
-  initial: string;
-  tone: Tone;
-  size?: keyof typeof avatarSizes;
-  online?: boolean;
-  ring?: boolean;
-  className?: string;
-  href?: string;
-  label?: string;
-}) {
-  const cls = cx(
-    'flex shrink-0 items-center justify-center rounded-pill font-black',
-    avatarTones[tone],
-    avatarSizes[size],
-    online && 'border-[3px] border-success',
-    ring && 'border-4 border-gold',
-    className,
-  );
-  return href ? (
-    <Link href={href} className={cls} aria-label={label}>
-      {initial}
-    </Link>
-  ) : (
-    <span className={cls} aria-hidden={label ? undefined : true} aria-label={label}>
-      {initial}
-    </span>
-  );
-}
-
-export function AvatarStack({ children }: { children: ReactNode }) {
-  return (
-    <span className="flex [&>*]:-ml-2.5 [&>*]:border-2 [&>*]:border-background [&>*:first-child]:ml-0">
-      {children}
-    </span>
-  );
-}
-
-// Affiches d'anime (illustrations provisoires) et emblèmes de guild
-
-export const posterTones: Record<Tone, string> = {
-  1: 'bg-poster-1',
-  2: 'bg-poster-2',
-  3: 'bg-poster-3',
-  4: 'bg-poster-4',
-  5: 'bg-poster-5',
-  6: 'bg-poster-6',
-};
-
-export function Poster({
-  tone,
-  title,
-  href,
-  square,
-  card,
-  free,
-  className,
-  children,
-  label,
-}: {
-  tone: Tone;
-  title?: string;
-  href?: string;
-  square?: boolean;
-  card?: boolean;
-  /** Hauteur libre, fixée par className. */
-  free?: boolean;
-  className?: string;
-  children?: ReactNode;
-  label?: string;
-}) {
-  const cls = cx(
-    'relative flex items-end overflow-hidden rounded-md p-2 text-label font-black text-on-media',
-    square ? 'aspect-square' : card ? 'aspect-[5/7]' : free ? '' : 'aspect-[3/4]',
-    posterTones[tone],
-    className,
-  );
-  const inner = (
-    <>
-      <span
-        aria-hidden
-        className="absolute -top-[30%] -right-[45%] aspect-square w-[110%] rounded-pill bg-on-media/15"
-      />
-      <span
-        aria-hidden
-        className="absolute bottom-[34%] left-[12%] aspect-square w-[38%] rounded-pill bg-on-media/10"
-      />
-      {title && <span className="relative">{title}</span>}
-      {children}
-    </>
-  );
-  return href ? (
-    <Link
-      href={href}
-      className={cx(cls, 'transition-transform hover:-translate-y-0.5')}
-      aria-label={label}
-    >
-      {inner}
-    </Link>
-  ) : (
-    <div className={cls} aria-label={label}>
-      {inner}
-    </div>
-  );
-}
-
-/** Pastille carrée avec une icône, sur fond teinté. */
-const tileTones = {
-  primary: 'bg-primary-soft text-primary-ink',
-  sakura: 'bg-sakura-soft text-sakura-ink',
-  gold: 'bg-gold-soft text-gold-ink',
-  success: 'bg-success-soft text-success-ink',
-  danger: 'bg-danger-soft text-danger',
-  muted: 'bg-surface-sunken text-ink-muted',
-  'primary-solid': 'bg-primary text-on-primary',
-  'sakura-solid': 'bg-sakura text-on-sakura',
-  'gold-solid': 'bg-gold text-on-gold',
-  'success-ok': 'bg-success-soft text-success',
-  'poster-1': 'bg-poster-1 text-on-media',
-  'poster-2': 'bg-poster-2 text-on-media',
-  'poster-3': 'bg-poster-3 text-on-media',
-  'poster-4': 'bg-poster-4 text-on-media',
-  'poster-5': 'bg-poster-5 text-on-media',
-  'poster-6': 'bg-poster-6 text-on-media',
-};
-export type TileTone = keyof typeof tileTones;
-
-export function Tile({
-  icon,
-  tone,
-  size = 44,
-  iconSize,
-  round,
-  fill,
-  className,
-}: {
-  icon: IconName;
-  tone: TileTone;
-  size?: 36 | 40 | 44 | 48 | 52 | 72 | 88;
-  iconSize?: number;
-  round?: boolean;
-  fill?: boolean;
-  className?: string;
-}) {
-  const sizes = {
-    36: 'size-9',
-    40: 'size-10',
-    44: 'size-11',
-    48: 'size-12',
-    52: 'size-[52px]',
-    72: 'size-[72px]',
-    88: 'size-[88px]',
-  };
-  const radius = round ? 'rounded-pill' : size >= 72 ? 'rounded-xl' : 'rounded-md';
-  const icons = { 36: 18, 40: 20, 44: 24, 48: 24, 52: 28, 72: 40, 88: 40 };
-  return (
-    <span
-      className={cx(
-        'flex shrink-0 items-center justify-center',
-        sizes[size],
-        radius,
-        tileTones[tone],
-        className,
-      )}
-    >
-      <Icon name={icon} size={iconSize ?? icons[size]} fill={fill} />
-    </span>
-  );
-}
-
-export const guildTone = (tone: Tone | null): TileTone =>
-  tone ? (`poster-${tone}` as TileTone) : 'sakura-solid';
-
-// Progression
-
-const barVariants = {
-  default: ['bg-surface-sunken', 'bg-primary'],
-  exp: ['bg-primary-depth', 'bg-gold'],
-  watch: ['bg-success-soft', 'bg-success'],
-  war: ['bg-sakura-soft', 'bg-sakura'],
-  gold: ['bg-gold-soft', 'bg-gold'],
-  media: ['bg-on-media/25', 'bg-on-media'],
-} as const;
-
-export function Bar({
-  value,
-  variant = 'default',
-  size = 'md',
-  className,
-  label,
-}: {
-  value: number;
-  variant?: keyof typeof barVariants;
-  size?: 'thin' | 'md' | 'thick';
-  className?: string;
-  label?: string;
-}) {
-  const [track, fill] = barVariants[variant];
-  return (
-    <span
-      role="progressbar"
-      aria-valuenow={Math.round(value)}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-label={label}
-      className={cx(
-        'block shrink-0 overflow-hidden rounded-pill',
-        size === 'thin' ? 'h-2' : size === 'thick' ? 'h-4' : 'h-3',
-        track,
-        className,
-      )}
-    >
-      <span
-        className={cx(
-          'block h-full animate-bar rounded-pill transition-[width] duration-500',
-          fill,
-        )}
-        style={{ width: `${value}%` }}
-      />
-    </span>
-  );
-}
-
-export function Steps({ current, total }: { current: number; total: number }) {
-  return (
-    <div
-      className="flex flex-1 gap-1.5"
-      role="progressbar"
-      aria-label={`Étape ${current} sur ${total}`}
-      aria-valuenow={current}
-      aria-valuemin={1}
-      aria-valuemax={total}
-    >
-      {Array.from({ length: total }, (_, i) => (
-        <span
-          key={i}
-          className={cx(
-            'h-2 flex-1 rounded-pill',
-            i < current ? 'bg-primary' : 'bg-surface-sunken',
-          )}
-        />
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+      {blobs[variant].map(([x, y, s, c, o], i) => (
+        <span key={i} className="absolute rounded-full dark:opacity-40" style={{ left: x, top: y, width: s, height: s, background: c, filter: 'blur(70px)', opacity: o }} />
       ))}
     </div>
   );
 }
 
-// Champs
-
-export function Field({
-  label,
-  hint,
-  hintTone,
-  children,
-  className,
-}: {
-  label: string;
-  hint?: ReactNode;
-  hintTone?: 'ok' | 'err';
-  children: ReactNode;
-  className?: string;
-}) {
+/** Mot japonais écrit à la verticale, dans la marge droite. */
+export function JpMark({ text, top = 110, className }: { text: string; top?: number; className?: string }) {
   return (
-    <label className={cx('flex flex-col gap-1.5', className)}>
-      <span className="text-body-sm font-extrabold">{label}</span>
-      {children}
-      {hint && (
-        <span
-          className={cx(
-            'text-caption font-bold',
-            hintTone === 'ok'
-              ? 'text-success'
-              : hintTone === 'err'
-                ? 'text-danger'
-                : 'text-ink-muted',
-          )}
-        >
-          {hint}
-        </span>
-      )}
-    </label>
-  );
-}
-
-export const inputBoxClass = (sunken = false, className?: string) =>
-  cx(
-    'flex min-h-[52px] items-center gap-2.5 rounded-md border-2 px-3.5 text-ink-muted transition-colors focus-within:border-primary',
-    sunken ? 'border-transparent bg-surface-sunken' : 'border-border bg-surface',
-    className,
-  );
-export const inputClass =
-  'min-w-0 flex-1 bg-transparent text-body text-ink outline-none placeholder:text-ink-muted';
-
-export function Input({
-  icon,
-  prefix,
-  sunken,
-  className,
-  trailing,
-  ...props
-}: {
-  icon?: IconName;
-  prefix?: string;
-  sunken?: boolean;
-  trailing?: ReactNode;
-} & ComponentProps<'input'>) {
-  return (
-    <span className={inputBoxClass(sunken, className)}>
-      {icon && <Icon name={icon} size={20} />}
-      {prefix && <span className="font-extrabold text-primary">{prefix}</span>}
-      <input {...props} className={inputClass} />
-      {trailing}
+    <span aria-hidden className={cx('jp-vertical pointer-events-none fixed right-[3px] z-[1] text-[10.5px] text-primary-strong opacity-75 select-none lg:absolute', className)} style={{ top }}>
+      {text}
     </span>
   );
 }
 
-// Barres d'en-tête et mise en page
-
-export function AppBar({ children, className }: { children: ReactNode; className?: string }) {
+/** En-tête d'écran secondaire : retour, titre centré, action à droite. */
+export function TopBar({ title, back = '/feed', right, className, sub }: { title?: ReactNode; back?: string | null; right?: ReactNode; className?: string; sub?: ReactNode }) {
   return (
-    <header
-      className={cx('flex min-h-[52px] shrink-0 items-center gap-1 px-2 pt-0.5 pb-1.5', className)}
-    >
-      {children}
+    <header className={cx('relative z-10 flex items-center gap-3 px-5 pt-[max(env(safe-area-inset-top),20px)] pb-2 lg:pt-6', className)}>
+      {back ? <IconButton icon="arrow-left" label="Retour" href={back} /> : <span className="w-11" />}
+      <div className="min-w-0 flex-1 text-center">
+        {title && <p className="truncate text-[15px] font-bold">{title}</p>}
+        {sub && <p className="truncate text-caption text-ink-muted">{sub}</p>}
+      </div>
+      {right ?? <span className="w-11" />}
     </header>
   );
 }
 
-export function AppBarTitle({ children, center }: { children: ReactNode; center?: boolean }) {
+/** Grand titre d'écran principal (Fil, Messages…). */
+export function PageTitle({ children, right, left }: { children: ReactNode; right?: ReactNode; left?: ReactNode }) {
   return (
-    <h1
-      className={cx(
-        'min-w-0 flex-1 truncate px-1 text-title-3 font-black',
-        center && 'text-center',
-      )}
-    >
-      {children}
-    </h1>
+    <header className="relative z-10 flex items-center gap-3 px-5 pt-[max(env(safe-area-inset-top),20px)] lg:pt-8">
+      {left}
+      <h1 className="font-display flex-1 text-title">{children}</h1>
+      {right}
+    </header>
   );
 }
 
-export function Screen({ children, className }: { children: ReactNode; className?: string }) {
+export function SectionTitle({ children, right, className }: { children: ReactNode; right?: ReactNode; className?: string }) {
   return (
-    <main className={cx('flex flex-1 flex-col gap-3.5 px-4 pt-2 pb-6', className)}>{children}</main>
-  );
-}
-
-/** Mention discrète teintée (+50 EXP, anti-bot réussi…). */
-const noteTones = {
-  gold: 'bg-gold-soft text-gold-ink',
-  success: 'bg-success-soft text-success-ink',
-  sakura: 'bg-sakura-soft text-sakura-ink',
-  primary: 'bg-primary-soft text-primary-ink',
-  danger: 'bg-danger-soft text-danger-ink',
-};
-export function Note({
-  tone,
-  icon,
-  children,
-  className,
-}: {
-  tone: keyof typeof noteTones;
-  icon?: IconName;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div
-      className={cx('flex items-center gap-2 rounded-md px-3 py-2.5', noteTones[tone], className)}
-    >
-      {icon && <Icon name={icon} size={20} />}
-      <span className="text-body-sm font-extrabold">{children}</span>
+    <div className={cx('flex items-center gap-2.5', className)}>
+      <h2 className="font-display flex-1 text-heading">{children}</h2>
+      {right}
     </div>
   );
 }
 
-// Kami-sama
-
-export function Kami({
-  size = 150,
-  mood = 'base',
-  alt = '',
-  animated = true,
-  className,
-}: {
-  size?: number;
-  /** Humeur : base, joie, clin, question, surpris, agace, dodo. */
-  mood?: KamiMood;
-  alt?: string;
-  /** false pour une pose fixe (petites tailles dans les listes, par exemple). */
-  animated?: boolean;
-  className?: string;
-}) {
-  return <KamiImage size={size} mood={mood} alt={alt} animated={animated} className={className} />;
+export function Overline({ children, className }: { children: ReactNode; className?: string }) {
+  return <p className={cx('text-overline tracking-[.08em] text-ink-muted uppercase', className)}>{children}</p>;
 }
 
-export function Speech({ children, className }: { children: ReactNode; className?: string }) {
+export function Card({ children, className, as: As = 'div', style }: { children: ReactNode; className?: string; as?: 'div' | 'article' | 'section' | 'li'; style?: CSSProperties }) {
+  return <As className={cx('glass rounded-xl', className)} style={style}>{children}</As>;
+}
+
+export function Chip({ children, icon, active, className, onClick }: { children: ReactNode; icon?: IconName; active?: boolean; className?: string; onClick?: () => void }) {
+  const cls = cx('inline-flex h-9 items-center gap-1.5 rounded-pill px-3.5 text-[13px] font-bold whitespace-nowrap transition-colors', active ? 'bg-night text-on-night dark:bg-primary' : 'glass', className);
+  const inner = (<>{icon && <Icon name={icon} size={15} weight={active ? 'fill' : 'regular'} className={active ? '' : 'text-primary-strong'} />}{children}</>);
+  return onClick ? <button type="button" onClick={onClick} className={cls} aria-pressed={active}>{inner}</button> : <span className={cls}>{inner}</span>;
+}
+
+export function Pill({ children, tone = 'soft', className }: { children: ReactNode; tone?: 'soft' | 'primary' | 'night' | 'live'; className?: string }) {
+  const t = { soft: 'bg-primary-soft text-primary-strong', primary: 'bg-primary text-on-primary', night: 'bg-night text-on-night dark:bg-primary', live: 'bg-primary text-white tracking-[.06em]' }[tone];
+  return <span className={cx('inline-flex items-center gap-1 rounded-pill px-2.5 py-0.5 text-[11.5px] font-bold', t, className)}>{children}</span>;
+}
+
+/** Barre de progression. */
+export function Progress({ value, className, tone = 'primary' }: { value: number; className?: string; tone?: 'primary' | 'white' }) {
   return (
-    <p
-      className={cx(
-        'rounded-lg border-2 border-b-4 border-border bg-surface px-4 py-3 text-center text-body font-bold',
-        className,
-      )}
-    >
+    <div className={cx('h-2 overflow-hidden rounded-full', tone === 'white' ? 'bg-white/20' : 'bg-primary-soft', className)} role="progressbar" aria-valuenow={Math.round(value * 100)} aria-valuemin={0} aria-valuemax={100}>
+      <div className={cx('h-full rounded-full transition-[width] duration-700', tone === 'white' ? 'bg-white' : 'bg-primary')} style={{ width: `${Math.min(100, Math.max(0, value * 100))}%` }} />
+    </div>
+  );
+}
+
+/** Anneau de progression autour d'un avatar ou d'une icône. */
+export function Ring({ value, size = 92, stroke = 3.5, children, track = 'rgba(132,67,255,.15)' }: { value: number; size?: number; stroke?: number; children?: ReactNode; track?: string }) {
+  const r = size / 2 - stroke;
+  const c = 2 * Math.PI * r;
+  return (
+    <span className="relative inline-flex flex-none items-center justify-center" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden className="absolute inset-0">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--tomo-primary)" strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${c * value} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+      </svg>
       {children}
-    </p>
+    </span>
   );
 }
 
-export function Logo({ className }: { className?: string }) {
+/** Badge sculpté en 3D (rendu WebP). */
+export function Badge3D({ icon, size = 56, locked, className }: { icon: string; size?: number; locked?: boolean; className?: string }) {
   return (
-    <span className={cx('px-2 text-title-1 font-black text-primary', className)}>Tomodachi</span>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={`/badges/${icon}.webp`} alt="" width={size} height={size} className={cx('flex-none select-none', locked && 'opacity-35 grayscale', className)} draggable={false} />
   );
 }
 
-/** Pied de page commun : tactile en bas sur mobile, dans le flux sur ordinateur. */
-export function Bottom({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx('mt-auto flex flex-col gap-2.5 pt-4', className)}>{children}</div>;
-}
-
-export function TextLink({
-  href,
-  children,
-  className,
-}: {
-  href: string;
-  children: ReactNode;
-  className?: string;
-}) {
+/** État vide ou erreur : Kami-sama et une phrase. */
+export function Empty({ mood = 'question', title, text, action }: { mood?: KamiMood; title: string; text?: string; action?: ReactNode }) {
   return (
-    <Link
-      href={href}
-      className={cx(
-        'font-extrabold text-primary hover:text-primary-depth hover:underline',
-        className,
-      )}
-    >
-      {children}
-    </Link>
+    <div className="flex flex-col items-center gap-2 px-8 py-10 text-center">
+      <Kami mood={mood} size={120} />
+      <p className="font-display text-heading">{title}</p>
+      {text && <p className="text-body-sm text-ink-muted">{text}</p>}
+      {action && <div className="mt-3">{action}</div>}
+    </div>
   );
 }
 
-/** Bloc de chargement qui pulse doucement, à la forme du contenu attendu. */
 export function Skeleton({ className }: { className?: string }) {
+  return <div aria-hidden className={cx('animate-pulse rounded-lg bg-primary-soft', className)} />;
+}
+
+/** Liste chargée : squelettes de cartes. */
+export function FeedSkeleton({ count = 2 }: { count?: number }) {
   return (
-    <span
-      aria-hidden
-      className={cx('block animate-shimmer rounded-md bg-surface-sunken', className)}
-    />
+    <div className="flex flex-col gap-3.5" aria-busy aria-label="Chargement">
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="glass flex flex-col gap-3 rounded-xl p-4">
+          <div className="flex items-center gap-3"><Skeleton className="size-[42px] rounded-full" /><div className="flex-1 space-y-2"><Skeleton className="h-3.5 w-28" /><Skeleton className="h-3 w-40" /></div></div>
+          <Skeleton className="h-4 w-4/5" />
+          <Skeleton className="h-48 rounded-lg" />
+        </div>
+      ))}
+    </div>
   );
 }
 
-/** Carte de publication en cours de chargement. */
-export function PostSkeleton() {
+export function Row({ icon, title, sub, right, href, onClick, danger }: { icon?: IconName; title: ReactNode; sub?: ReactNode; right?: ReactNode; href?: string; onClick?: () => void; danger?: boolean }) {
+  const inner = (
+    <>
+      {icon && (
+        <span className={cx('flex size-10 flex-none items-center justify-center rounded-md', danger ? 'bg-danger/10 text-danger' : 'bg-primary-soft text-primary-strong')}>
+          <Icon name={icon} size={20} />
+        </span>
+      )}
+      <span className="min-w-0 flex-1 text-left">
+        <span className={cx('block text-[15px] font-bold', danger && 'text-danger')}>{title}</span>
+        {sub && <span className="block truncate text-caption text-ink-muted">{sub}</span>}
+      </span>
+      {right ?? (href && <Icon name="caret-right" size={18} className="text-ink-muted" />)}
+    </>
+  );
+  const cls = 'flex min-h-[60px] w-full items-center gap-3 px-4 py-2.5 transition-colors hover:bg-primary-soft/60';
+  if (href) return <Link href={href} className={cls}>{inner}</Link>;
+  if (onClick) return <button type="button" onClick={onClick} className={cls}>{inner}</button>;
+  return <div className={cls}>{inner}</div>;
+}
+
+export function Field({ label, id, error, hint, className, ...input }: { label: string; id: string; error?: string; hint?: string; className?: string } & ComponentProps<'input'>) {
   return (
-    <div className={cardClass('default', false)}>
-      <div className="flex items-center gap-2.5">
-        <Skeleton className="size-10 rounded-pill" />
-        <div className="flex flex-1 flex-col gap-1.5">
-          <Skeleton className="h-4 w-32" />
-          <Skeleton className="h-3 w-48" />
-        </div>
-      </div>
-      <Skeleton className="h-4 w-full" />
-      <Skeleton className="h-4 w-3/4" />
-      <div className="flex gap-2">
-        <Skeleton className="h-10 w-28 rounded-pill" />
-        <Skeleton className="h-10 w-16 rounded-pill" />
-      </div>
+    <label htmlFor={id} className={cx('flex flex-col gap-1.5', className)}>
+      <span className="text-label">{label}</span>
+      <input
+        id={id}
+        className={cx('glass h-[52px] rounded-lg px-4 text-[15px] font-medium outline-none placeholder:text-ink-muted/70 focus:ring-2 focus:ring-primary', error && 'ring-2 ring-danger')}
+        aria-invalid={!!error}
+        {...input}
+      />
+      {error ? <span className="text-caption font-semibold text-danger">{error}</span> : hint && <span className="text-caption text-ink-muted">{hint}</span>}
+    </label>
+  );
+}
+
+export function Stat({ value, label }: { value: ReactNode; label: string }) {
+  return (
+    <div className="flex-1">
+      <p className="font-display text-[17px] font-semibold">{value}</p>
+      <p className="mt-px text-[11.5px] font-semibold text-ink-muted">{label}</p>
     </div>
   );
 }

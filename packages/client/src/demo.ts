@@ -2,8 +2,8 @@
 // (réagir, voter, écrire, récupérer une récompense…) pour que l'app reste vivante sans serveur.
 import * as F from '@tomodachi/fixtures';
 import type { CommentView, MessageView, PostView, ReactionKind } from '@tomodachi/types';
-import type { TomoApi } from './api.js';
-import { detectSpoilerEpisode } from './format.js';
+import type { TomoApi } from './api';
+import { detectSpoilerEpisode } from './format';
 
 const wait = <T>(value: T, ms = 160): Promise<T> => new Promise((r) => setTimeout(() => r(structuredClone(value)), ms));
 const page = <T>(items: T[]) => ({ items, nextCursor: null });
@@ -33,6 +33,10 @@ export function createDemoApi(): TomoApi {
         playerClass: input.playerClass ?? me.playerClass, isPrivate: input.isPrivate ?? me.isPrivate,
         hideSpoilers: input.hideSpoilers ?? me.hideSpoilers, pushEnabled: input.pushEnabled ?? me.pushEnabled,
       });
+      return wait(me);
+    },
+    onboarding: async (input) => {
+      Object.assign(me, { playerClass: input.playerClass, onboarded: true });
       return wait(me);
     },
     feed: async (filter) =>
@@ -165,12 +169,18 @@ export function createDemoApi(): TomoApi {
     watchParties: () => wait([F.watchParty]),
     watchParty: () => wait(F.watchParty),
     joinParty: () => wait({ ...F.watchParty, joined: true }),
+    createParty: async (input) => {
+      const a = Object.values(F.animes).find((x) => x.id === input.animeId) ?? F.animes.lames;
+      return wait({ ...F.watchParty, id: `wp-${Date.now()}`, anime: a, episode: input.episode, title: input.title ?? `${a.title} · ép. ${input.episode}`, host: F.users.shin, isHost: true, joined: true, status: 'scheduled', position: 0, startedAt: null, members: 1, startsAt: input.startsAt });
+    },
+    partyState: async (_id, action, position) => wait({ ...F.watchParty, isHost: true, status: action === 'pause' ? 'paused' : action === 'end' ? 'ended' : 'live', position: position ?? F.watchParty.position }),
     danmaku: () => wait(danmaku),
     sendDanmaku: async (_id, text, atSeconds) => {
       const d = { id: `d-${Date.now()}`, user: F.users.shin, text, atSeconds, createdAt: now() };
       danmaku.push(d);
       return wait(d, 40);
     },
+    report: async () => wait({ ok: true }),
     presign: async () => wait({ mediaId: `demo-${Date.now()}`, uploadUrl: '', headers: {} }),
     confirmUpload: async (mediaId) => wait({ id: mediaId, url: null }),
   };

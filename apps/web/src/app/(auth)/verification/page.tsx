@@ -1,43 +1,30 @@
-import type { Metadata } from 'next';
-import { Countdown, OtpInput } from '@/components/client';
-import { AppBar, Bottom, Button, IconButton, Note, Tile } from '@/components/ui';
+'use client';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { AuthHeader } from '@/components/auth';
+import { Button } from '@/components/ui';
+import { auth } from '@/lib/auth';
+import { DEMO } from '@/lib/config';
 
-export const metadata: Metadata = { title: 'Vérifie ta boîte mail' };
-
-export default function Verification() {
+function Verify() {
+  const email = useSearchParams().get('email') ?? '';
+  const [sent, setSent] = useState(false);
+  const resend = async () => {
+    if (!DEMO && email) await auth.sendVerificationEmail({ email, callbackURL: `${location.origin}/isekai` });
+    setSent(true);
+  };
   return (
     <>
-      <AppBar>
-        <IconButton icon="arrow-left" label="Retour" href="/inscription" />
-      </AppBar>
-      <main className="flex flex-1 flex-col gap-5 px-5 pt-2 pb-10">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <Tile icon="envelope-simple" tone="primary" size={88} />
-          <h1 className="text-title-1">Vérifie ta boîte mail</h1>
-          <p className="text-body text-ink-muted">
-            On a envoyé un code à 6 chiffres à<br />
-            <b className="font-extrabold text-ink">ren@exemple.com</b>
-          </p>
-        </div>
-        <OtpInput initial="4812" label="Code de vérification" />
-        <p className="text-center text-body-sm text-ink-muted">
-          Renvoyer le code dans{' '}
-          <b className="font-extrabold text-ink tabular-nums">
-            <Countdown from={42} />
-          </b>
-        </p>
-        <Note tone="gold" icon="lightning">
-          +50 EXP en validant ton email
-        </Note>
-        <Bottom>
-          <Button href="/classe" block>
-            Valider
-          </Button>
-          <Button href="/inscription" variant="ghost" className="self-center">
-            Modifier l&apos;adresse email
-          </Button>
-        </Bottom>
-      </main>
+      <AuthHeader title="Vérifie ton email" mood="surpris" back="/inscription" jp="かくにん" sub={<>Kami-sama a envoyé un lien magique à <b className="text-ink">{email || 'ton adresse'}</b>. Clique dessus pour activer ton compte.</>} />
+      <div className="flex flex-col gap-2.5 px-6 pt-8">
+        <Button size="lg" href="/connexion">J’ai cliqué sur le lien</Button>
+        <Button size="lg" variant="glass" onClick={resend} disabled={sent}>{sent ? 'Email renvoyé' : 'Renvoyer l’email'}</Button>
+        <p className="pt-2 text-center text-caption text-ink-muted">Pense à regarder dans les spams.</p>
+      </div>
     </>
   );
+}
+
+export default function VerificationPage() {
+  return <Suspense><Verify /></Suspense>;
 }

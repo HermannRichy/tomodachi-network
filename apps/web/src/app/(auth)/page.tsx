@@ -1,54 +1,32 @@
-import { Icon } from '@/components/icon';
-import { Button, Kami, Speech, TextLink, chipClass } from '@/components/ui';
+import type { Metadata } from 'next';
+import { Button, Img, JpMark, Kami } from '@/components/ui';
 
-// Bienvenue (maquette Main)
-export default function Bienvenue() {
+export const metadata: Metadata = { title: 'Bienvenue' };
+
+export default function WelcomePage() {
   return (
-    <main className="flex flex-1 flex-col px-6 pt-4 pb-10">
-      <div className="flex items-center justify-between">
-        <span lang="ja" className="text-label text-primary">
-          友達
-        </span>
-        <button type="button" className={chipClass('default', true)} aria-label="Langue : français">
-          <Icon name="translate" size={18} />
-          FR
-        </button>
-      </div>
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 py-8 text-center">
-        <Speech className="max-w-[280px]">
-          Yo, nakama ! Moi, c&apos;est Kami-sama. Je veille sur ce monde.
-        </Speech>
-        <Kami size={150} alt="Kami-sama" />
-        <h1 className="text-display text-primary">Tomodachi</h1>
-        <p className="text-body text-ink-muted">
-          Trouve ta guild, tes nakama
-          <br />
-          et ton prochain anime.
-        </p>
-      </div>
-      <div className="flex flex-col gap-2.5">
-        <Button href="/classe" variant="discord" block icon="discord-logo">
-          Continuer avec Discord
-        </Button>
-        <div className="grid grid-cols-2 gap-2.5">
-          <Button href="/classe" variant="secondary" icon="google-logo">
-            Google
-          </Button>
-          <Button href="/classe" variant="secondary" icon="apple-logo">
-            Apple
-          </Button>
+    <div className="flex min-h-dvh flex-col">
+      <JpMark text="ようこそ" top={140} />
+      <div className="relative h-[52dvh] min-h-[380px]">
+        {/* Planche de manga en fond */}
+        <div className="absolute inset-x-4 top-[max(env(safe-area-inset-top),16px)] bottom-0 grid grid-cols-3 grid-rows-2 gap-1.5">
+          <div className="row-span-2 overflow-hidden rounded-[22px_0_0_22px]" style={{ clipPath: 'polygon(0 0,100% 0,82% 100%,0 100%)' }}><Img src="asset:rue" className="h-full w-full" /></div>
+          <div className="col-span-2 -ml-6 overflow-hidden rounded-tr-[22px]" style={{ clipPath: 'polygon(10% 0,100% 0,100% 100%,0 100%)' }}><Img src="asset:torii" className="h-full w-full" /></div>
+          <div className="-ml-10 overflow-hidden" style={{ clipPath: 'polygon(22% 0,100% 0,90% 100%,0 100%)' }}><Img src="asset:neon" className="h-full w-full" /></div>
+          <div className="-ml-4 overflow-hidden rounded-br-[22px]" style={{ clipPath: 'polygon(12% 0,100% 0,100% 100%,0 100%)' }}><Img src="asset:fuji" className="h-full w-full" /></div>
         </div>
-        <Button href="/inscription" block icon="envelope-simple">
-          Créer un compte avec mon email
-        </Button>
-        <Button href="/connexion" variant="ghost" className="self-center">
-          J&apos;ai déjà un compte
-        </Button>
-        <p className="text-center text-caption text-ink-muted">
-          En continuant, tu acceptes les <TextLink href="#cgu">CGU</TextLink> et la{' '}
-          <TextLink href="#confidentialite">politique de confidentialité</TextLink>.
-        </p>
+        <div className="absolute inset-x-0 bottom-0 h-40 bg-[linear-gradient(180deg,transparent,var(--tomo-background))]" />
+        <Kami mood="joie" size={170} className="absolute -bottom-6 left-1/2 -translate-x-1/2" />
       </div>
-    </main>
+      <div className="flex flex-1 flex-col items-center px-6 pt-8 pb-[max(env(safe-area-inset-bottom),28px)] text-center">
+        <h1 className="font-display text-display">Tomodachi</h1>
+        <p className="mt-2 max-w-xs text-body text-ink-muted">Le réseau social des otakus. Trouve tes nakama, rejoins une guild et vis chaque épisode ensemble.</p>
+        <div className="mt-auto flex w-full max-w-sm flex-col gap-2.5 pt-8">
+          <Button href="/inscription" size="lg">Commencer l’aventure</Button>
+          <Button href="/connexion" size="lg" variant="glass">J’ai déjà un compte</Button>
+        </div>
+        <p className="mt-4 text-caption text-ink-muted">En continuant, tu acceptes les règles de la communauté.</p>
+      </div>
+    </div>
   );
 }

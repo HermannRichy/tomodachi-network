@@ -1,114 +1,48 @@
 'use client';
-import Link from 'next/link';
-import { useState } from 'react';
-import { myProfile as p } from '@tomodachi/fixtures';
-import { Icon } from '@/components/icon';
-import {
-  AppBar,
-  AppBarTitle,
-  Avatar,
-  Button,
-  Field,
-  IconButton,
-  Input,
-  cardClass,
-  cx,
-  inputBoxClass,
-} from '@/components/ui';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { classLabel, useMe, useUpdateMe } from '@tomodachi/client';
+import type { PlayerClassId } from '@tomodachi/types';
+import { Avatar, Button, cx, Field, Img, TopBar } from '@/components/ui';
 
-const frames = [
-  { id: 'lune', label: 'Lune rousse', ring: 'border-gold' },
-  { id: 'sakura', label: 'Sakura', ring: 'border-sakura' },
-  { id: 'indigo', label: 'Indigo', ring: 'border-primary' },
-];
-
-export default function ModifierProfil() {
-  const [bio, setBio] = useState(p.bio);
-  const [frame, setFrame] = useState('lune');
+export default function EditProfilePage() {
+  const me = useMe();
+  const update = useUpdateMe();
+  const router = useRouter();
+  const [f, setF] = useState({ displayName: '', bio: '', city: '', playerClass: 'mage' as PlayerClassId });
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (me.data) setF({ displayName: me.data.displayName, bio: me.data.bio ?? '', city: me.data.city ?? '', playerClass: me.data.playerClass });
+  }, [me.data]);
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    update.mutate({ displayName: f.displayName, bio: f.bio, city: f.city, playerClass: f.playerClass }, { onSuccess: () => router.push('/profil') });
+  };
   return (
-    <>
-      <AppBar>
-        <IconButton icon="x" label="Annuler" href="/profil" />
-        <AppBarTitle>Modifier le profil</AppBarTitle>
-        <Button href="/profil" size="sm">
-          Enregistrer
-        </Button>
-      </AppBar>
-      <main className="flex flex-1 flex-col gap-3.5 px-4 pt-1 pb-6">
-        <div className="flex flex-col items-center gap-2">
-          <div className="relative">
-            <Avatar initial={p.initial} tone={1} size="xl" ring />
-            <Button
-              icon="camera"
-              aria-label="Changer la photo"
-              size="fab"
-              className="absolute -right-1.5 -bottom-1"
-            />
-          </div>
-          <Button variant="ghost" size="sm" icon="image">
-            Changer la bannière
-          </Button>
-        </div>
-        <Field label="Nom affiché">
-          <Input defaultValue={p.name} aria-label="Nom affiché" />
-        </Field>
-        <Field label="Pseudo">
-          <Input prefix="@" defaultValue={p.username} aria-label="Pseudo" />
-        </Field>
-        <Field
-          label="Bio"
-          hint={<span className="block text-right tabular-nums">{bio.length} / 160</span>}
-        >
-          <span className={inputBoxClass(false, 'items-start py-3')}>
-            <textarea
-              rows={3}
-              maxLength={160}
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              aria-label="Bio"
-              className="min-w-0 flex-1 resize-none bg-transparent text-body text-ink outline-none"
-            />
-          </span>
-        </Field>
-        <Link
-          href="/classe"
-          className={cardClass('default', true, 'min-h-14 flex-row items-center gap-3')}
-        >
-          <Icon name="target" className="text-primary" />
-          <span className="flex flex-1 flex-col gap-1">
-            <span className="text-caption text-ink-muted">Classe</span>
-            <b className="text-body font-extrabold">Stratège</b>
-          </span>
-          <Icon name="caret-right" size={20} className="text-ink-muted" />
-        </Link>
-        <div className="flex flex-col gap-1.5">
-          <span className="text-body-sm font-extrabold">Cadre de profil</span>
-          <div role="radiogroup" aria-label="Cadre de profil" className="flex gap-2.5">
-            {frames.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                role="radio"
-                aria-checked={frame === f.id}
-                aria-label={f.label}
-                onClick={() => setFrame(f.id)}
-                className={cx(
-                  'size-14 rounded-pill border-4 bg-surface',
-                  f.ring,
-                  frame === f.id && 'outline-3 outline-offset-2 outline-primary',
-                )}
-              />
+    <form onSubmit={save}>
+      <TopBar title="Modifier le profil" back="/profil" right={<Button type="submit" size="sm" disabled={update.isPending}>Enregistrer</Button>} />
+      <div className="relative mx-4 mt-3 h-36 overflow-hidden rounded-xl">
+        <Img src={me.data?.bannerUrl} className="h-full w-full" />
+      </div>
+      <div className="-mt-10 flex justify-center"><Avatar src={me.data?.avatarUrl} size={92} className="rounded-full border-4 border-background" /></div>
+      <div className="flex flex-col gap-4 px-4 pt-4">
+        <Field id="name" label="Pseudo affiché" value={f.displayName} maxLength={40} onChange={(e) => setF({ ...f, displayName: e.target.value })} />
+        <label className="flex flex-col gap-1.5">
+          <span className="text-label">Bio</span>
+          <textarea value={f.bio} maxLength={160} rows={3} onChange={(e) => setF({ ...f, bio: e.target.value })} className="glass rounded-lg p-4 text-[15px] font-medium outline-none focus:ring-2 focus:ring-primary" />
+          <span className="text-right text-caption text-ink-muted">{f.bio.length}/160</span>
+        </label>
+        <Field id="city" label="Ville" value={f.city} maxLength={60} onChange={(e) => setF({ ...f, city: e.target.value })} />
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1.5 text-label">Classe</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {(Object.keys(classLabel) as PlayerClassId[]).map((c) => (
+              <button key={c} type="button" onClick={() => setF({ ...f, playerClass: c })} aria-pressed={f.playerClass === c} className={cx('h-12 rounded-pill font-bold', f.playerClass === c ? 'bg-primary text-white' : 'glass')}>{classLabel[c]}</button>
             ))}
-            <Link
-              href="/boutique"
-              aria-label="Plus de cadres dans la boutique"
-              className="flex size-14 items-center justify-center rounded-pill border-2 border-dashed border-border-depth text-ink-muted"
-            >
-              <Icon name="plus" />
-            </Link>
           </div>
-        </div>
-      </main>
-    </>
+        </fieldset>
+        {update.isError && <p className="text-caption font-semibold text-danger">{(update.error as Error).message}</p>}
+      </div>
+    </form>
   );
 }

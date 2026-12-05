@@ -1,43 +1,38 @@
 import type { Metadata, Viewport } from 'next';
-import localFont from 'next/font/local';
 import { colors } from '@tomodachi/design-tokens';
+import { GlassDefs } from '@/components/glass';
 import { RegisterServiceWorker } from '@/components/pwa';
+import { Providers } from '@/lib/providers';
 import './globals.css';
-
-// Nunito auto-hébergée (police variable 200-1000) : pas de dépendance à Google Fonts au build.
-const nunito = localFont({
-  variable: '--font-nunito',
-  src: '../../node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2',
-  weight: '200 1000',
-  display: 'swap',
-});
 
 export const metadata: Metadata = {
   title: { default: 'Tomodachi', template: '%s · Tomodachi' },
-  description: 'Le réseau social des otakus : guilds, nakama, watch parties et arcs de saison.',
+  description: 'Le réseau social des otakus : guilds, nakama, versus, watch parties et arcs de saison.',
   applicationName: 'Tomodachi',
   appleWebApp: { capable: true, title: 'Tomodachi', statusBarStyle: 'default' },
   formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
+  viewportFit: 'cover',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: colors.light.background },
     { media: '(prefers-color-scheme: dark)', color: colors.dark.background },
   ],
 };
 
-// Applique le thème choisi dans Paramètres avant le premier rendu, sans flash.
-const themeScript = `try{var t=localStorage.getItem('tomo-theme');if(t==='dark'||t==='light')document.documentElement.classList.add(t)}catch(e){}`;
+// Clair par défaut. Le mode sombre choisi dans Paramètres est appliqué avant le premier rendu, sans flash.
+const themeScript = `try{if(localStorage.getItem('tomo-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="fr" className={`${nunito.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="fr" className="h-full antialiased" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="flex min-h-full flex-col bg-background font-sans font-semibold text-ink">
-        {children}
+      <body className="min-h-full bg-background text-ink">
+        <GlassDefs />
+        <Providers>{children}</Providers>
         <RegisterServiceWorker />
       </body>
     </html>

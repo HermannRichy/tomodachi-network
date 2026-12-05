@@ -17,6 +17,7 @@ export interface TomoApi {
   readonly demo: boolean;
   me(): Promise<MeView>;
   updateMe(input: Partial<UpdateMeInput>): Promise<MeView>;
+  onboarding(input: { username?: string; playerClass: UserCard['playerClass']; animeIds: string[]; followUserIds: string[] }): Promise<MeView>;
   feed(filter: FeedFilter, cursor?: string): Promise<Page<PostView>>;
   post(id: string): Promise<PostView>;
   createPost(input: Partial<CreatePostInput> & { text: string }): Promise<PostView>;
@@ -60,9 +61,12 @@ export interface TomoApi {
   watchParties(): Promise<WatchPartyView[]>;
   watchParty(id: string): Promise<WatchPartyView>;
   joinParty(id: string): Promise<WatchPartyView>;
+  createParty(input: { animeId: string; episode: number; startsAt: string; title?: string; guild?: boolean }): Promise<WatchPartyView>;
+  partyState(id: string, action: 'start' | 'pause' | 'resume' | 'seek' | 'end', position?: number): Promise<WatchPartyView>;
   danmaku(id: string, from?: number, to?: number): Promise<DanmakuView[]>;
   sendDanmaku(id: string, text: string, atSeconds: number): Promise<DanmakuView>;
   /** Images : adresse signée R2 puis confirmation. L'envoi du fichier lui-même dépend de la plateforme. */
+  report(input: { targetType: 'post' | 'comment' | 'user' | 'message'; targetId: string; reason: 'spoiler' | 'spam' | 'harcelement' | 'choquant' | 'faux' | 'autre'; details?: string }): Promise<unknown>;
   presign(kind: 'avatar' | 'banner' | 'post', contentType: 'image/jpeg' | 'image/png' | 'image/webp', size: number): Promise<{ mediaId: string; uploadUrl: string; headers: Record<string, string> }>;
   confirmUpload(mediaId: string): Promise<{ id: string; url: string | null }>;
 }
@@ -113,6 +117,7 @@ export function createHttpApi(config: HttpConfig): TomoApi {
     demo: false,
     me: () => get('/me'),
     updateMe: (input) => call('PATCH', '/me', input),
+    onboarding: (input) => post('/me/onboarding', input),
     feed: (filter, cursor) => get(`/feed${q({ filter, cursor })}`),
     post: (id) => get(`/posts/${id}`),
     createPost: (input) => post('/posts', input),
@@ -156,8 +161,11 @@ export function createHttpApi(config: HttpConfig): TomoApi {
     watchParties: () => get('/watch-parties'),
     watchParty: (id) => get(`/watch-parties/${id}`),
     joinParty: (id) => post(`/watch-parties/${id}/join`),
+    createParty: (input) => post('/watch-parties', input),
+    partyState: (id, action, position) => post(`/watch-parties/${id}/state`, { action, position }),
     danmaku: (id, from = 0, to = 14400) => get(`/watch-parties/${id}/danmaku${q({ from, to })}`),
     sendDanmaku: (id, text, atSeconds) => post(`/watch-parties/${id}/danmaku`, { text, atSeconds }),
+    report: (input) => post('/reports', input),
     presign: (kind, contentType, size) => post('/uploads/presign', { kind, contentType, size }),
     confirmUpload: (mediaId) => post(`/uploads/${mediaId}/confirm`),
   };

@@ -1,70 +1,33 @@
-import type { Metadata } from 'next';
-import { cards } from '@tomodachi/fixtures';
-import { ChipTabs } from '@/components/client';
-import { Icon } from '@/components/icon';
-import { AppBar, AppBarTitle, Badge, Bar, Card, IconButton, Poster } from '@/components/ui';
+'use client';
+import Link from 'next/link';
+import { classLabel, rarityLabel, useRadar } from '@tomodachi/client';
+import type { Rarity } from '@tomodachi/types';
+import { Holo } from '@/components/glass';
+import { Avatar, JpMark, TopBar } from '@/components/ui';
 
-export const metadata: Metadata = { title: 'Mes cartes' };
+const rarity = (level: number): Rarity => (level >= 30 ? 'legendaire' : level >= 20 ? 'epique' : level >= 10 ? 'rare' : level >= 5 ? 'commune' : 'recrue');
 
-const rarity = {
-  legendaire: { label: 'Légendaire', badge: 'official', border: 'border-gold' },
-  rare: { label: 'Rare', badge: 'sakura', border: 'border-sakura' },
-  commune: { label: 'Commune', badge: 'primary', border: 'border-primary' },
-} as const;
-
-export default function Cartes() {
+export default function CardsPage() {
+  const radar = useRadar();
   return (
     <>
-      <AppBar>
-        <IconButton icon="arrow-left" label="Retour" href="/profil" />
-        <AppBarTitle>Mes cartes</AppBarTitle>
-        <Badge icon="cards" className="mr-2">
-          37 / 120
-        </Badge>
-      </AppBar>
-      <main className="flex flex-1 flex-col gap-3 px-4 pt-1 pb-6">
-        <Bar value={31} variant="gold" label="Collection complétée à 31 %" />
-        <ChipTabs tabs={['Toutes', 'Légendaires', 'Rares', 'Communes']} label="Rareté" />
-        <div className="grid grid-cols-3 gap-2">
-          {cards.map((c) =>
-            'locked' in c ? (
-              <div key={c.locked} className="flex flex-col gap-1">
-                <div className="flex aspect-[5/7] flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-border-depth bg-surface-sunken text-ink-muted">
-                  <Icon name="lock-simple" size={28} />
-                  <span className="text-label">???</span>
-                </div>
-                <span className="text-center text-caption text-ink-muted">{c.locked}</span>
+      <JpMark text="カード" />
+      <TopBar title="Cartes de nakama" back="/profil" />
+      <p className="px-6 pt-1 text-center text-body-sm text-ink-muted">Chaque nakama a sa carte holographique. Sa rareté monte avec son niveau.</p>
+      <div className="grid grid-cols-2 gap-4 px-4 pt-5">
+        {(radar.data ?? []).map((e) => (
+          <Link key={e.user.id} href={`/membre/${e.user.username}`}>
+            <Holo>
+              <div className="flex flex-col items-center gap-1.5 p-4 text-center">
+                <span className="self-start rounded-pill bg-[#11133C] px-2 py-0.5 text-[10px] font-bold tracking-[.04em] text-white">{rarityLabel[rarity(e.user.level)].toUpperCase()}</span>
+                <Avatar src={e.user.avatarUrl} size={72} className="rounded-full border-[3px] border-white" />
+                <span className="font-display text-[15px] font-semibold">{e.user.displayName}</span>
+                <span className="text-[11.5px] font-bold text-[#6A2EE6] dark:text-[#B79CFF]">{classLabel[e.user.playerClass]} · Niv {e.user.level}</span>
               </div>
-            ) : (
-              <div key={c.name} className="flex flex-col gap-1">
-                <Poster
-                  tone={c.tone}
-                  title={c.name}
-                  card
-                  className={`border-4 ${rarity[c.rarity].border}`}
-                />
-                <Badge
-                  tone={rarity[c.rarity].badge}
-                  icon={c.rarity === 'legendaire' ? 'star' : undefined}
-                  className="self-center"
-                >
-                  {rarity[c.rarity].label}
-                </Badge>
-              </div>
-            ),
-          )}
-        </div>
-        <Card variant="gold" tight row href="/arc">
-          <Icon name="gift" size={28} className="text-gold-ink" />
-          <span className="flex flex-1 flex-col gap-1">
-            <b className="text-body-sm font-extrabold">Prochaine carte légendaire</b>
-            <span className="text-caption text-gold-ink">
-              Encore 3 défis de l&apos;arc à relever
-            </span>
-          </span>
-          <Icon name="caret-right" size={20} />
-        </Card>
-      </main>
+            </Holo>
+          </Link>
+        ))}
+      </div>
     </>
   );
 }

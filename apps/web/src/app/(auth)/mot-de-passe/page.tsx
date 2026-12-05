@@ -1,38 +1,56 @@
-import type { Metadata } from 'next';
-import { AppBar, Field, IconButton, Input, TextLink, Tile } from '@/components/ui';
-import { ResetForm } from './reset-form';
+'use client';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { AuthHeader, authError } from '@/components/auth';
+import { Button, Field } from '@/components/ui';
+import { auth } from '@/lib/auth';
+import { DEMO } from '@/lib/config';
 
-export const metadata: Metadata = { title: 'Mot de passe oublié' };
+function Reset() {
+  const token = useSearchParams().get('token');
+  const router = useRouter();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const request = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!DEMO) {
+      const res = await auth.requestPasswordReset({ email, redirectTo: `${location.origin}/mot-de-passe` });
+      if (res.error) return setError(authError(res.error));
+    }
+    setDone(true);
+  };
+  const reset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await auth.resetPassword({ newPassword: password, token: token! });
+    if (res.error) return setError(authError(res.error));
+    router.push('/connexion');
+  };
+  if (token)
+    return (
+      <form onSubmit={reset} className="flex flex-col gap-4 px-6 pt-6">
+        <Field id="password" label="Nouveau mot de passe" type="password" autoComplete="new-password" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} required />
+        {error && <p role="alert" className="text-body-sm font-semibold text-danger">{error}</p>}
+        <Button type="submit" size="lg">Changer le mot de passe</Button>
+      </form>
+    );
+  return done ? (
+    <p className="px-8 pt-8 text-center text-body text-ink-muted">Si un compte existe pour <b className="text-ink">{email}</b>, un lien de réinitialisation vient de partir.</p>
+  ) : (
+    <form onSubmit={request} className="flex flex-col gap-4 px-6 pt-6">
+      <Field id="email" label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+      {error && <p role="alert" className="text-body-sm font-semibold text-danger">{error}</p>}
+      <Button type="submit" size="lg">Envoyer le lien</Button>
+    </form>
+  );
+}
 
-export default function MotDePasse() {
+export default function PasswordPage() {
   return (
     <>
-      <AppBar>
-        <IconButton icon="arrow-left" label="Retour" href="/connexion" />
-      </AppBar>
-      <main className="flex flex-1 flex-col gap-5 px-5 pt-2 pb-10">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <Tile icon="key" tone="gold" size={88} />
-          <h1 className="text-title-1">Mot de passe oublié ?</h1>
-          <p className="text-body text-ink-muted">
-            Pas de panique. Donne ton email, on t&apos;envoie un lien pour en choisir un nouveau.
-          </p>
-        </div>
-        <Field label="Email">
-          <Input
-            icon="envelope-simple"
-            type="email"
-            defaultValue="ren@exemple.com"
-            aria-label="Email"
-            autoComplete="email"
-          />
-        </Field>
-        <ResetForm />
-        <p className="mt-auto pt-4 text-center text-body-sm text-ink-muted">
-          Tu n&apos;as plus accès à cet email ?{' '}
-          <TextLink href="#support">Contacter le support</TextLink>
-        </p>
-      </main>
+      <AuthHeader title="Mot de passe oublié" sub="Ça arrive même aux plus grands senpai." mood="question" back="/connexion" jp="パスワード" />
+      <Suspense><Reset /></Suspense>
     </>
   );
 }
