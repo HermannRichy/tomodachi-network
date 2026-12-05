@@ -1,544 +1,242 @@
-// Données d'exemple des maquettes (docs/maquettes). Pseudos, animes, guilds et chiffres sont inventés.
-// Le web et le mobile les affichent en attendant les vraies réponses de l'API.
+// Données de démo V3 : affichées par le web et le mobile tant que l'API n'est pas configurée.
+// Pseudos, animes, guilds et chiffres sont inventés. Photos libres de droits (Pexels) dans assets/.
+// Une image de démo s'écrit « asset:<nom> » : chaque app la résout vers son propre fichier.
+import type {
+  AnimeView, BadgeView, ChallengeView, CommentView, ConversationSummary, DanmakuView, EpisodeHeat, GuildDetail,
+  GuildMemberView, MeView, MessageView, NotificationView, OmikujiView, PostView, ProfileView, RadarEntry,
+  SeasonView, TrendView, UserCard, WatchPartyView, WatchlistItem,
+} from '@tomodachi/types';
 
-/** Indice d'une couleur d'avatar ou d'affiche : avatar-1…6, poster-1…6 dans le design system. */
-export type Tone = 1 | 2 | 3 | 4 | 5 | 6;
-export type PlayerClassId = 'stratege' | 'mage' | 'guerrier' | 'barde';
+export const demoPhotos = ['aiko', 'kenji', 'kofi', 'mika', 'moi', 'ren', 'sora', 'yuna', 'chateau', 'crepuscule', 'fuji', 'neon', 'rue', 'torii', 'tour', 'village'] as const;
+export type DemoPhoto = (typeof demoPhotos)[number];
+const a = (p: DemoPhoto) => `asset:${p}`;
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+const later = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
 
-export interface Member {
-  username: string;
-  name: string;
-  initial: string;
-  tone: Tone;
-  level: number;
-  playerClass: PlayerClassId;
-  online?: boolean;
-}
+const sakura = { id: 'g-sakura', slug: 'sakura-ronin', name: 'Sakura Ronin', emblemColor: '#8443FF' };
+const u = (id: string, username: string, displayName: string, photo: DemoPhoto, playerClass: UserCard['playerClass'], level: number, extra: Partial<UserCard> = {}): UserCard => ({
+  id, username, displayName, avatarUrl: a(photo), playerClass, level, exp: 50 * level * (level - 1) + 40, powerLevel: (50 * level * (level - 1)) * 3 + level * 100,
+  isPrivate: false, bio: null, isStaff: false, guild: null, online: false, ...extra,
+});
 
-const m = (
-  username: string,
-  name: string,
-  tone: Tone,
-  level: number,
-  playerClass: PlayerClassId,
-  online = false,
-): Member => ({ username, name, initial: name.charAt(0), tone, level, playerClass, online });
+export const users = {
+  shin: u('u-shin', 'shin', 'Shin', 'moi', 'mage', 13, { online: true, guild: { ...sakura, role: 'membre' } }),
+  aiko: u('u-aiko', 'aiko_art', 'Aïko', 'aiko', 'mage', 14, { online: true, guild: { ...sakura, role: 'membre' }, bio: 'Fan art tous les vendredis. Mecha et magical girls.' }),
+  ren: u('u-ren', 'ren_sensei', 'Ren', 'ren', 'stratege', 12, { guild: { ...sakura, role: 'veteran' }, bio: 'Théories sur les shōnen, critiques sans spoiler. Senpai de deux kohai.' }),
+  kenji: u('u-kenji', 'kenji', 'Kenji', 'kenji', 'barde', 9, { online: true, guild: { ...sakura, role: 'officier' }, bio: 'Organisateur officiel des watch parties.' }),
+  yuna: u('u-yuna', 'yuna', 'Yuna', 'yuna', 'barde', 6, { online: true, bio: 'Slice of life et cuisine animée.' }),
+  sora: u('u-sora', 'sora', 'Sora', 'sora', 'stratege', 21, { online: true, guild: { ...sakura, role: 'chef' }, bio: 'Chef de Sakura Ronin.' }),
+  mika: u('u-mika', 'mika', 'Mika', 'mika', 'mage', 2, { online: true, bio: 'Nouvelle ici, conseillez-moi des isekai !' }),
+  kofi: u('u-kofi', 'kofi', 'Kofi', 'kofi', 'guerrier', 15, { bio: 'Sport, mecha et nekketsu.' }),
+} satisfies Record<string, UserCard>;
+export type DemoUser = keyof typeof users;
 
-export const members = {
-  ren: m('ren_sensei', 'Ren', 5, 12, 'stratege'),
-  aiko: m('aiko_art', 'Aïko', 1, 14, 'mage', true),
-  kenji: m('kenji', 'Kenji', 2, 9, 'barde', true),
-  yuna: m('yuna', 'Yuna', 3, 6, 'barde', true),
-  sora: m('sora', 'Sora', 4, 21, 'stratege', true),
-  mika: m('mika', 'Mika', 6, 2, 'mage'),
-  taro: m('taro', 'Taro', 2, 1, 'guerrier'),
-  hana: m('hana', 'Hana', 2, 11, 'barde'),
-  kofi: m('kofi', 'Kofi', 6, 15, 'guerrier'),
-  lina: m('lina', 'Lina', 3, 8, 'mage'),
-} satisfies Record<string, Member>;
+const anime = (id: string, title: string, photo: DemoPhoto, episodes: number, genres: string[], year = 2026): AnimeView => ({
+  id, title, titleNative: null, coverUrl: a(photo), bannerUrl: a(photo), episodes, year, genres, averageScore: 82, status: 'RELEASING', nextEpisodeAt: later(60 * 30),
+});
+export const animes = {
+  lames: anime('demo-lames-du-crepuscule', 'Lames du crépuscule', 'torii', 24, ['Action', 'Fantasy']),
+  mecha: anime('demo-mecha-aurora', 'Mecha Aurora', 'neon', 26, ['Mecha', 'Science-fiction']),
+  kyoto: anime('demo-esprits-de-kyoto', 'Esprits de Kyoto', 'village', 24, ['Surnaturel', 'Mystère']),
+  ronin: anime('demo-le-dernier-ronin', 'Le Dernier Ronin', 'rue', 13, ['Action', 'Historique']),
+  fuji: anime('demo-sommet-fuji', 'Au sommet du Fuji', 'fuji', 12, ['Slice of life', 'Aventure']),
+  isekai: anime('demo-isekai-boulanger', 'Isekai Boulanger', 'crepuscule', 12, ['Isekai', 'Comédie']),
+} satisfies Record<string, AnimeView>;
 
-export type MemberId = keyof typeof members;
-/** Le membre connecté dans les maquettes. */
-export const me = members.ren;
+export const me: MeView = {
+  ...users.shin,
+  email: 'shin@tomodachi.app', emailVerified: true, twoFactorEnabled: false, role: 'user', providers: ['credential'], city: 'Cotonou',
+  bannerUrl: a('tour'), coins: 420, hideSpoilers: true, pushEnabled: true, onboarded: true, needsUsername: false,
+  levelProgress: { level: 13, exp: 7840, current: 40, needed: 1300, nextLevelAt: 9100 },
+  stats: { posts: 36, followers: 248, following: 180, kohai: 0 },
+  favorites: [animes.lames, animes.kyoto, animes.mecha], senpai: users.ren, unreadNotifications: 5,
+  card: { rarity: 'rare', number: '1024' }, createdAt: ago(60 * 24 * 90),
+};
 
-export const playerClasses: {
-  id: PlayerClassId;
-  name: string;
-  description: string;
-  tone: 'primary' | 'sakura' | 'gold' | 'success';
-}[] = [
-  {
-    id: 'stratege',
-    name: 'Stratège',
-    description: 'Analyses, théories, critiques détaillées.',
-    tone: 'primary',
-  },
-  {
-    id: 'mage',
-    name: 'Mage',
-    description: 'Fan art, AMV, créations en tout genre.',
-    tone: 'sakura',
-  },
-  {
-    id: 'guerrier',
-    name: 'Guerrier',
-    description: 'Quiz, défis et guerres de guilds.',
-    tone: 'gold',
-  },
-  {
-    id: 'barde',
-    name: 'Barde',
-    description: 'Watch parties, lives et discussions.',
-    tone: 'success',
-  },
+const R = (sugoi: number, kawaii = 0, nani = 0, bof = 0) => ({ sugoi, kawaii, nani, bof });
+const post = (p: Partial<PostView> & Pick<PostView, 'id' | 'author' | 'text'>): PostView => ({
+  visibility: 'public', layout: 'grid', guild: null, media: [], animes: [], hashtags: [], spoiler: null, versus: null,
+  reactions: R(0), myReactions: [], reactedBy: [], commentCount: 0, hidden: false, isMine: false, createdAt: ago(60), ...p,
+});
+
+export const posts: PostView[] = [
+  post({
+    id: 'p-manga', author: users.aiko, text: 'Ma soirée Lames du crépuscule, en trois cases. #LamesDuCrépuscule', layout: 'manga',
+    media: [{ id: 'm1', url: a('rue') }, { id: 'm2', url: a('neon') }, { id: 'm3', url: a('crepuscule') }], animes: [animes.lames], hashtags: ['LamesDuCrépuscule'],
+    reactions: R(214, 38, 12, 2), myReactions: ['sugoi'], reactedBy: ['Ren', 'Sora'], commentCount: 32, createdAt: ago(120),
+  }),
+  post({
+    id: 'p-versus', author: users.kenji, text: 'Qui gagne en duel ? Argumentez en commentaire. #Versus', hashtags: ['Versus'],
+    versus: { left: { label: 'Kaito', sub: 'Lames du crépuscule', mediaUrl: a('rue'), votes: 796 }, right: { label: 'Rin', sub: 'Esprits de Kyoto', mediaUrl: a('village'), votes: 488 }, total: 1284, myVote: null, endsAt: later(60 * 48), closed: false },
+    reactions: R(86, 4, 31), reactedBy: ['Yuna', 'Kofi'], commentCount: 86, createdAt: ago(180),
+  }),
+  post({
+    id: 'p-spoiler', author: users.ren, text: 'Je n’en reviens toujours pas.', media: [{ id: 'm4', url: a('torii') }], animes: [animes.lames],
+    spoiler: { animeId: animes.lames.id, animeTitle: animes.lames.title, episode: 12, text: null, hidden: true, seen: 8 },
+    reactions: R(48, 2, 19), reactedBy: ['Sora'], commentCount: 12, createdAt: ago(240),
+  }),
+  post({
+    id: 'p-critique', author: users.ren, text: 'Critique sans spoiler : Le Dernier Ronin est la meilleure surprise de la saison. Une mise en scène sobre, une bande-son qui reste en tête et un héros enfin crédible. #Critique',
+    animes: [animes.ronin], hashtags: ['Critique'], reactions: R(132, 9, 3), reactedBy: ['Aïko', 'Kenji'], commentCount: 18, createdAt: ago(60 * 7),
+  }),
+  post({
+    id: 'p-yuna', author: users.yuna, text: 'J’ai testé la recette de l’épisode 4 d’Au sommet du Fuji. Verdict : délicieux. #AutomneDesYokai', media: [{ id: 'm5', url: a('fuji') }],
+    animes: [animes.fuji], hashtags: ['AutomneDesYokai'], reactions: R(41, 77), reactedBy: ['Mika'], commentCount: 9, createdAt: ago(60 * 9),
+  }),
+  post({
+    id: 'p-guild', author: users.kenji, text: 'Watch party ce soir 21 h pour l’épisode 9. Qui est chaud ?', visibility: 'guild', guild: sakura,
+    reactions: R(23), reactedBy: ['Aïko'], commentCount: 6, createdAt: ago(60 * 11),
+  }),
 ];
 
-export const className = (id: PlayerClassId) => playerClasses.find((c) => c.id === id)?.name ?? '';
-
-// Animes
-
-export interface Anime {
-  id: string;
-  title: string;
-  tone: Tone;
-  episodes: number;
-}
-
-export const animes: Anime[] = [
-  { id: 'lames-du-crepuscule', title: 'Lames du crépuscule', tone: 1, episodes: 24 },
-  { id: 'academie-hoshizora', title: 'Académie Hoshizora', tone: 2, episodes: 12 },
-  { id: 'le-dernier-ronin', title: 'Le Dernier Ronin', tone: 6, episodes: 13 },
-  { id: 'mecha-aurora', title: 'Mecha Aurora', tone: 3, episodes: 26 },
-  { id: 'cuisine-d-edo', title: "Cuisine d'Edo", tone: 4, episodes: 12 },
-  { id: 'esprits-de-kyoto', title: 'Esprits de Kyoto', tone: 5, episodes: 24 },
-  { id: 'volley-kaze', title: 'Volley Kaze', tone: 6, episodes: 25 },
-  { id: 'isekai-boulanger', title: 'Isekai Boulanger', tone: 2, episodes: 12 },
-  { id: 'chroniques-du-shogun', title: 'Chroniques du Shogun', tone: 1, episodes: 24 },
-];
-
-export const anime = (id: string) => animes.find((a) => a.id === id) ?? animes[0]!;
-
-export const genres = ['Shōnen', 'Isekai', 'Slice of life', 'Mecha'];
-
-/** Fiche détaillée de l'anime mis en avant dans les maquettes. */
-export const featuredAnime = {
-  ...anime('lames-du-crepuscule'),
-  year: 2026,
-  genres: 'Shōnen, action',
-  rating: '4,6',
-  followers: '1 840',
-  nextEpisode: 'Nouvel épisode samedi',
-  currentEpisode: 8,
-  episodeList: [
-    { number: 8, title: 'Le serment du pont', status: 'seen' as const, note: 'Vu hier' },
-    {
-      number: 9,
-      title: "L'ombre du mentor",
-      status: 'party' as const,
-      note: 'Watch party ce soir 21 h',
-    },
-    {
-      number: 10,
-      title: 'Titre masqué',
-      status: 'locked' as const,
-      note: 'Masqué pour éviter les spoilers',
-    },
+const c = (id: string, author: UserCard, text: string, minutes: number, sugoi: number, extra: Partial<CommentView> = {}): CommentView => ({
+  id, postId: 'p-manga', parentId: null, author, text, deleted: false, hidden: false, sugoiCount: sugoi, likedByMe: false, isMine: false, createdAt: ago(minutes), ...extra,
+});
+export const comments: Record<string, CommentView[]> = {
+  'p-manga': [
+    c('c1', users.sora, 'Le foreshadowing était là dès l’épisode 3. Regardez bien la scène du pont.', 60, 24, {
+      likedByMe: true, replyCount: 1, replies: [c('c2', users.aiko, 'Non ! Je revois tout ce soir.', 52, 3, { parentId: 'c1' })],
+    }),
+    c('c3', users.yuna, 'L’animation du combat final, quel régal.', 40, 8, { replyCount: 0, replies: [] }),
+    c('c4', users.kofi, 'La case du milieu, c’est un fond d’écran direct.', 25, 5, { replyCount: 0, replies: [] }),
   ],
 };
 
-// Guilds
+export const profiles: Record<string, ProfileView> = Object.fromEntries(
+  Object.values(users).map((x) => [x.username, {
+    ...x, city: x.username === 'ren_sensei' ? 'Cotonou' : null, bannerUrl: a('tour'),
+    levelProgress: { level: x.level, exp: x.exp, current: 1240, needed: 1300, nextLevelAt: x.exp + 60 },
+    relation: { isMe: x.id === me.id, following: x.username === 'ren_sensei' ? 'accepted' : 'none', followsYou: true, blocked: false, blockedYou: false },
+    canSeeContent: true, online: !!x.online, stats: { posts: 48, followers: 312, following: 120, kohai: x.username === 'ren_sensei' ? 2 : 0 },
+    favorites: [animes.lames, animes.ronin, animes.mecha], affinity: { score: 87, common: [animes.lames, animes.mecha] }, senpai: null,
+    card: { rarity: x.level >= 20 ? 'epique' : x.level >= 10 ? 'rare' : x.level >= 5 ? 'commune' : 'recrue', number: String(1000 + x.level * 37).slice(-4) },
+    badges: [], createdAt: ago(60 * 24 * 200),
+  } satisfies ProfileView]),
+);
 
-export interface Guild {
-  id: string;
-  name: string;
-  /** null : la guild du membre connecté, affichée en sakura. */
-  tone: Tone | null;
-  members: number;
-  points: number;
-  rank: number;
-  genre?: string;
-}
-
-export const guilds = {
-  tengu: { id: 'tengu-club', name: 'Tengu Club', tone: 5, members: 140, points: 3120, rank: 1 },
-  kitsune: {
-    id: 'kitsune-clan',
-    name: 'Kitsune Clan',
-    tone: 1,
-    members: 124,
-    points: 2980,
-    rank: 2,
-  },
-  sakura: {
-    id: 'sakura-ronin',
-    name: 'Sakura Ronin',
-    tone: null,
-    members: 86,
-    points: 2340,
-    rank: 3,
-    genre: 'shōnen',
-  },
-  mecha: { id: 'mecha-pilots', name: 'Mecha Pilots', tone: 4, members: 97, points: 2100, rank: 4 },
-  cuisine: {
-    id: 'cuisine-anime',
-    name: 'Cuisine & Anime',
-    tone: 6,
-    members: 42,
-    points: 640,
-    rank: 18,
-    genre: 'Slice of life',
-  },
-} satisfies Record<string, Guild>;
-
-export const myGuild = { ...guilds.sakura, online: 12, myRole: 'Vétéran' };
-
-export const guildWar = {
-  endsIn: 'Fin dans 2 j',
-  timer: '1 j 22 h',
-  us: { name: 'Sakura Ronin', score: 2340 },
-  them: { name: 'Kitsune Clan', score: 1910 },
-  trials: [
-    { icon: 'question' as const, label: 'Quiz battles', us: 980, them: 720 },
-    { icon: 'pencil' as const, label: 'Critiques publiées', us: 760, them: 640 },
-    { icon: 'target' as const, label: "Défis de l'arc", us: 600, them: 550 },
-  ],
-  warriors: [
-    { rank: 1, member: members.sora, points: 420 },
-    { rank: 2, member: members.aiko, points: 380 },
-    { rank: 7, member: members.ren, points: 190, isMe: true },
+const msg = (id: string, sender: UserCard, text: string | null, minutes: number, extra: Partial<MessageView> = {}): MessageView => ({
+  id, conversationId: 'c-aiko', sender, kind: 'text', text, sticker: null, sharedPostId: null, removed: false, isMine: sender.id === me.id, createdAt: ago(minutes), ...extra,
+});
+export const conversations: ConversationSummary[] = [
+  { id: 'c-guild', type: 'guild', guild: { ...sakura, memberCount: 28 }, user: null, lastMessage: msg('mg', users.kenji, 'Watch party ce soir 21 h !', 18, { conversationId: 'c-guild' }), unread: 3, typing: 'Kenji', lastMessageAt: ago(18) },
+  { id: 'c-aiko', type: 'direct', guild: null, user: { ...users.aiko, online: true }, lastMessage: msg('ma', users.aiko, 'Je revois tout ce soir, tu viens ?', 40), unread: 1, lastMessageAt: ago(40) },
+  { id: 'c-kenji', type: 'direct', guild: null, user: { ...users.kenji, online: true }, lastMessage: msg('mk', users.kenji, 'Tu as vu le trailer de la saison 2 ?', 120, { conversationId: 'c-kenji' }), unread: 0, lastMessageAt: ago(120) },
+  { id: 'c-yuna', type: 'direct', guild: null, user: { ...users.yuna, online: true }, lastMessage: msg('my', users.shin, 'La recette de l’épisode 4 marche', 60 * 20, { conversationId: 'c-yuna' }), unread: 0, lastMessageAt: ago(60 * 20) },
+  { id: 'c-kofi', type: 'direct', guild: null, user: { ...users.kofi, online: false }, lastMessage: msg('mo', users.kofi, 'Volley Kaze, saison 2 confirmée', 60 * 50, { conversationId: 'c-kofi' }), unread: 0, lastMessageAt: ago(60 * 50) },
+];
+export const messages: Record<string, MessageView[]> = {
+  'c-aiko': [
+    msg('a5', users.shin, null, 34, { kind: 'sticker', sticker: 'clin' }),
+    msg('a4', users.shin, 'Ok, je rattrape ce soir. Watch party avec la guild ?', 35),
+    msg('a3', users.aiko, 'Ma soirée de rattrapage, ambiance parfaite.', 38, { sharedPostId: 'p-manga' }),
+    msg('a2', users.shin, 'Pas encore ! J’en suis au 8, pas de spoiler.', 40),
+    msg('a1', users.aiko, 'Tu as vu l’épisode 12 ? Je suis encore sous le choc.', 42),
   ],
 };
 
-// Feed et publications
-
-export interface Post {
-  id: string;
-  author: Member;
-  ago: string;
-  context: string;
-  text: string;
-  spoiler?: { label: string; progress: string; hidden: string };
-  sugoi: number;
-  comments: number;
-  reposts: number;
-  watchParty?: boolean;
-}
-
-export const posts: Post[] = [
-  {
-    id: 'twist-final',
-    author: members.aiko,
-    ago: 'il y a 2 h',
-    context: 'Lames du crépuscule',
-    text: "Cet épisode m'a retourné le cerveau. Personne n'avait vu venir le twist final.",
-    spoiler: {
-      label: 'Spoiler épisode 12',
-      progress: "Tu en es à l'épisode 8",
-      hidden: 'Le mentor était le roi démon depuis le début.',
-    },
-    sugoi: 128,
-    comments: 24,
-    reposts: 9,
-  },
-  {
-    id: 'watch-party-ep9',
-    author: members.kenji,
-    ago: 'il y a 20 min',
-    context: 'Guild Sakura Ronin',
-    text: "Watch party ce soir 21 h pour l'épisode 9, qui est chaud ?",
-    sugoi: 31,
-    comments: 6,
-    reposts: 2,
-    watchParty: true,
-  },
+const n = (id: string, type: NotificationView['type'], actor: UserCard | null, title: string, body: string, minutes: number, read = false, data: Record<string, unknown> = {}): NotificationView => ({ id, type, actor, data, title, body, read, createdAt: ago(minutes) });
+export const notifications: NotificationView[] = [
+  n('n1', 'level_up', null, 'Niveau 13 atteint', 'Kami-sama t’offre 50 pièces.', 10, false, { level: 13, coins: 50 }),
+  n('n2', 'reaction', users.aiko, 'Nouvelle réaction', 'Aïko et 12 autres ont réagi Sugoi à ta publication.', 20, false, { kind: 'sugoi', postId: 'p-manga', image: a('neon') }),
+  n('n3', 'follow_request', users.mika, 'Demande de nakama', 'Mika veut devenir ton nakama.', 60),
+  n('n4', 'comment', users.sora, 'Nouveau commentaire', 'Sora a commenté : « Le foreshadowing était là dès l’épisode 3. »', 120, false, { kind: 'kawaii', postId: 'p-manga', image: a('neon') }),
+  n('n5', 'badge_earned', null, 'Nouveau badge', 'Tu as obtenu le badge « Série de 7 jours ».', 300, false, { icon: 'flamme', name: 'Série de 7 jours' }),
+  n('n6', 'challenge_completed', null, 'Défi réussi', 'Défi réussi : Commenter 15 publications. Ta récompense t’attend.', 60 * 26, true),
+  n('n7', 'guild_join', users.kofi, 'Guild', 'Kofi a rejoint Sakura Ronin.', 60 * 30, true),
 ];
 
-export const post = (id: string) => posts.find((p) => p.id === id) ?? posts[0]!;
-
-export interface Comment {
-  author: Member;
-  ago: string;
-  text: string;
-  sugoi?: number;
-  reacted?: boolean;
-  badge?: string;
-  replies?: Comment[];
-}
-
-export const comments: Comment[] = [
-  {
-    author: members.sora,
-    ago: '1 h',
-    badge: 'Senpai',
-    text: "Le foreshadowing était là dès l'épisode 3, regardez bien la scène du pont.",
-    sugoi: 42,
-    reacted: true,
-    replies: [{ author: members.aiko, ago: '45 min', text: 'Non, je vais tout revoir ce soir !' }],
-  },
-  {
-    author: members.yuna,
-    ago: '30 min',
-    text: "Le studio a mis le paquet sur l'animation du combat final.",
-    sugoi: 18,
-  },
+export const guild: GuildDetail = {
+  ...sakura, description: 'La guild des fans de sabre et de shōnen. Watch party chaque samedi.', genre: 'Shōnen', bannerUrl: a('chateau'), isOpen: false,
+  memberCount: 28, seasonPoints: 2340, rank: 2, totalGuilds: 14, online: 6,
+  leaders: [{ ...users.sora, role: 'chef' }, { ...users.kenji, role: 'officier' }], me: { role: 'membre', seasonPoints: 410 }, requested: false, conversationId: 'c-guild', createdAt: ago(60 * 24 * 120),
+};
+export const guildMembers: GuildMemberView[] = [
+  { ...users.sora, role: 'chef', seasonPoints: 820, joinedAt: ago(60 * 24 * 120) },
+  { ...users.ren, role: 'veteran', seasonPoints: 640, joinedAt: ago(60 * 24 * 100) },
+  { ...users.kenji, role: 'officier', seasonPoints: 470, joinedAt: ago(60 * 24 * 90) },
+  { ...users.shin, role: 'membre', seasonPoints: 410, joinedAt: ago(60 * 24 * 60) },
+  { ...users.aiko, role: 'membre', seasonPoints: 380, joinedAt: ago(60 * 24 * 40) },
+];
+export const guildRanking = [
+  { rank: 1, id: 'g-tengu', slug: 'tengu-club', name: 'Tengu Club', emblemColor: '#11133C', memberCount: 31, seasonPoints: 3120 },
+  { rank: 2, ...sakura, memberCount: 28, seasonPoints: 2340 },
+  { rank: 3, id: 'g-cuisine', slug: 'cuisine-anime', name: 'Cuisine et anime', emblemColor: '#6A2EE6', memberCount: 19, seasonPoints: 1640 },
 ];
 
-export const season = {
-  name: "L'Automne des Yokai",
-  hashtag: '#AutomneDesYokai',
-  remaining: '3 j restants',
-  feedChallenge: { label: 'Défi : 7 / 10 critiques publiées', progress: 70 },
+const ch = (id: string, label: string, icon: string, target: number, progress: number, exp: number, label2: string | null, claimed = false): ChallengeView => ({
+  id, label, icon, metric: 'x', target, progress, completed: progress >= target, claimed, reward: { exp, coins: 0, label: label2 },
+});
+export const season: SeasonView = {
+  id: 's-yokai', slug: 'automne-des-yokai', name: 'L’Automne des Yokai', hashtag: '#AutomneDesYokai', startsAt: ago(60 * 24 * 20), endsAt: later(60 * 24 * 12),
+  daysLeft: 12, elapsed: 0.62, finalReward: 'Carte légendaire Roi Tengu',
   challenges: [
-    {
-      icon: 'popcorn' as const,
-      label: 'Regarder 3 watch parties',
-      done: 3,
-      total: 3,
-      reward: '+150 EXP',
-      tone: 'gold' as const,
-    },
-    {
-      icon: 'pencil' as const,
-      label: 'Publier 10 critiques',
-      done: 7,
-      total: 10,
-      reward: '+200 EXP · carte Kitsune rare',
-      tone: 'primary' as const,
-    },
-    {
-      icon: 'question' as const,
-      label: 'Gagner 5 quiz battles',
-      done: 2,
-      total: 5,
-      reward: '+250 EXP · titre « Esprit vif »',
-      tone: 'sakura' as const,
-    },
-    {
-      icon: 'graduation' as const,
-      label: 'Parrainer un kohai',
-      done: 0,
-      total: 1,
-      tone: 'primary' as const,
-    },
+    ch('ch1', 'Commenter 15 publications', 'chat', 15, 15, 100, null),
+    ch('ch2', 'Publier 10 critiques', 'pen', 10, 6, 200, 'carte Kitsune'),
+    ch('ch3', 'Regarder 20 épisodes', 'tv', 20, 20, 150, null, true),
+    ch('ch4', 'Parrainer un kohai', 'users', 1, 0, 250, 'titre Senpai'),
   ],
-  finalReward: 'Carte légendaire « Roi Tengu » + cadre animé',
+  completed: 2, guild: { id: sakura.id, name: sakura.name, slug: sakura.slug, rank: 2, seasonPoints: 2340, myPoints: 410, totalGuilds: 14 },
 };
 
-export const trends = [
-  { tag: '#LamesDuCrépuscule', meta: "2 340 publications aujourd'hui", hot: true },
-  { tag: '#AutomneDesYokai', meta: 'Arc de saison · 1 120 publications' },
-  { tag: '#FanArtFriday', meta: '860 publications' },
+export const watchlist: WatchlistItem[] = [
+  { anime: animes.lames, status: 'watching', episode: 8, progress: 8 / 24, updatedAt: ago(60) },
+  { anime: animes.kyoto, status: 'watching', episode: 3, progress: 3 / 24, updatedAt: ago(60 * 30) },
+  { anime: animes.ronin, status: 'completed', episode: 13, progress: 1, updatedAt: ago(60 * 24 * 7) },
+  { anime: animes.isekai, status: 'planned', episode: 0, progress: 0, updatedAt: ago(60 * 24 * 9) },
 ];
 
-// Profil
-
-export const myProfile = {
-  ...me,
-  city: 'Cotonou',
-  bio: 'Stratège à Cotonou. Théories sur les shōnen, critiques sans spoiler.',
-  exp: 1280,
-  expNext: 2000,
-  seen: 148,
-  nakama: 320,
-  power: '4 820',
-  cards: 37,
-  coins: 1250,
-  kohai: 2,
-  email: 'ren@exemple.com',
+export const heat: EpisodeHeat = {
+  animeId: animes.lames.id, episode: 8, duration: 1440,
+  buckets: [3, 4, 4, 5, 6, 6, 7, 10, 9, 8, 9, 12, 11, 10, 14, 19, 16, 12, 10, 12, 13, 14, 18, 20, 14, 8].slice(0, 24), peakAt: 1110, total: 251,
 };
 
-export const memberProfile = {
-  ...members.aiko,
-  bio: 'Fan art et théories sur les shōnen. Guild Sakura Ronin.',
-  posts: 212,
-  nakama: 540,
-  power: '5 310',
-  common: '3 animes en commun · Lames du crépuscule, Mecha Aurora…',
-  gallery: [
-    { label: 'Théorie ép. 12', tone: 2 as Tone },
-    { label: 'Fan art', tone: 5 as Tone },
-    { label: 'Top 5 combats', tone: 1 as Tone },
-    { label: 'Cosplay', tone: 6 as Tone },
-    { label: 'Mecha sketch', tone: 3 as Tone },
-    { label: 'Critique', tone: 4 as Tone },
-  ],
+export const trends: TrendView[] = [
+  { rank: 1, tag: 'automnedesyokai', display: 'AutomneDesYokai', count: 1204 },
+  { rank: 2, tag: 'lamesducrepuscule', display: 'LamesDuCrépuscule', count: 864 },
+  { rank: 3, tag: 'versus', display: 'Versus', count: 512 },
+  { rank: 4, tag: 'isekai', display: 'Isekai', count: 301 },
+];
+
+export const omikuji: OmikujiView = {
+  day: new Date().toISOString().slice(0, 10), fortune: 'daikichi', kanji: '大吉', title: 'Grande chance',
+  message: 'Les étoiles favorisent les rattrapages. Un épisode regardé ce soir te portera chance.', anime: animes.kyoto, exp: 50, claimed: false, streak: 6,
 };
 
-export const watchlist = [
-  { anime: anime('lames-du-crepuscule'), episode: 8, next: 'nouvel épisode samedi' },
-  { anime: anime('academie-hoshizora'), episode: 3, next: 'saison complète' },
-  { anime: anime('mecha-aurora'), episode: 17, next: 'nouvel épisode mardi' },
+export const badges: BadgeView[] = [
+  { slug: 'premier-pas', name: 'Premier pas', description: 'Publier pour la première fois.', icon: 'etoile', earnedAt: ago(60 * 24 * 80) },
+  { slug: 'sugoi-100', name: 'Sugoi x100', description: 'Recevoir 100 réactions Sugoi.', icon: 'etoile', earnedAt: ago(60 * 24 * 40) },
+  { slug: 'kawaii-50', name: 'Kawaii', description: 'Recevoir 50 réactions Kawaii.', icon: 'coeur', earnedAt: ago(60 * 24 * 30) },
+  { slug: 'guild', name: 'Compagnon de guild', description: 'Rejoindre une guild.', icon: 'bouclier', earnedAt: ago(60 * 24 * 60) },
+  { slug: 'serie-7', name: 'Série de 7 jours', description: 'Tirer l’omikuji 7 jours de suite.', icon: 'flamme', earnedAt: ago(300) },
+  { slug: 'pelerin', name: 'Pèlerin', description: 'Récupérer une récompense de défi d’arc.', icon: 'torii', earnedAt: ago(60 * 24 * 3) },
+  { slug: 'critique', name: 'Critique', description: 'Publier 10 critiques.', icon: 'etoile', earnedAt: null },
+  { slug: 'legende', name: 'Légende en devenir', description: 'Atteindre le niveau 20.', icon: 'couronne', earnedAt: null },
+  { slug: 'watch-party', name: 'Spectateur', description: 'Rejoindre une watch party.', icon: 'torii', earnedAt: null },
 ];
 
-export const upNext = [
-  anime('le-dernier-ronin'),
-  anime('esprits-de-kyoto'),
-  anime('isekai-boulanger'),
-];
-export const popular = [
-  anime('mecha-aurora'),
-  anime('lames-du-crepuscule'),
-  anime('cuisine-d-edo'),
+export const radar: RadarEntry[] = [
+  { user: users.mika, affinity: 92, common: 5, topAnime: 'Isekai Boulanger' },
+  { user: users.aiko, affinity: 88, common: 4, topAnime: 'Lames du crépuscule' },
+  { user: users.kofi, affinity: 74, common: 3, topAnime: 'Mecha Aurora' },
+  { user: users.yuna, affinity: 69, common: 3, topAnime: 'Au sommet du Fuji' },
+  { user: users.kenji, affinity: 55, common: 2, topAnime: 'Lames du crépuscule' },
+  { user: users.sora, affinity: 51, common: 2, topAnime: 'Le Dernier Ronin' },
 ];
 
-export type Rarity = 'legendaire' | 'rare' | 'commune';
-export const cards: ({ name: string; tone: Tone; rarity: Rarity } | { locked: string })[] = [
-  { name: "Kaito, lame d'aube", tone: 1, rarity: 'legendaire' },
-  { name: "Mei l'oracle", tone: 2, rarity: 'rare' },
-  { name: 'Pilote Aurora', tone: 3, rarity: 'commune' },
-  { name: 'Chef Tanuki', tone: 4, rarity: 'rare' },
-  { locked: "Arc d'automne" },
-  { locked: 'Quiz battle' },
-];
-
-export const frames = [
-  { id: 'lune', name: 'Lune rousse', ring: 'gold' as const, price: 350 },
-  { id: 'sakura', name: 'Pétales de sakura', ring: 'sakura' as const, price: 400 },
-  { id: 'nuit', name: 'Nuit indigo', ring: 'primary' as const, price: 300 },
-  { id: 'jade', name: 'Jade', ring: 'success' as const, price: 250 },
-];
-
-export const levelUp = {
-  level: 13,
-  rank: 'Stratège · rang Chūnin',
-  exp: 80,
-  expNext: 2200,
-  rewards: [
-    { icon: 'crown' as const, label: 'Titre « Théoricien »', tone: 'primary' as const },
-    { icon: 'coin' as const, label: '+50 pièces', tone: 'gold' as const },
-    { icon: 'palette' as const, label: 'Cadre de profil « Lune rousse »', tone: 'sakura' as const },
-  ],
+export const watchParty: WatchPartyView = {
+  id: 'wp-9', title: 'Lames du crépuscule · ép. 9', anime: animes.lames, episode: 9, host: users.kenji, guild: sakura,
+  startsAt: ago(14), status: 'live', position: 822, startedAt: ago(14), members: 24, joined: true, isHost: false,
 };
-
-// Onboarding
-
-export const firstNakama = [
-  { member: members.aiko, why: 'Aime aussi Lames du crépuscule' },
-  { member: members.kenji, why: 'Guild Sakura Ronin' },
-  { member: members.yuna, why: '3 animes en commun' },
-  { member: members.sora, why: 'Top critique Mecha Aurora' },
+const d = (id: string, user: UserCard, text: string, atSeconds: number): DanmakuView => ({ id, user, text, atSeconds, createdAt: ago(10) });
+export const danmaku: DanmakuView[] = [
+  d('d1', users.kenji, 'Préparez-vous, la scène arrive', 800), d('d2', users.aiko, 'Je tremble déjà', 811), d('d3', users.sora, 'Regardez le reflet dans l’eau', 820),
+  d('d4', users.yuna, 'SUGOI !!!', 824), d('d5', users.kofi, 'le thème du premier arc', 826), d('d6', users.mika, 'NANI ?!', 829), d('d7', users.ren, 'je savais que le mentor…', 833),
 ];
 
-// Communauté
-
-export const quiz = {
-  question: 'Comment appelle-t-on un anime centré sur des robots géants pilotés ?',
-  index: 4,
-  total: 10,
-  answers: [
-    { key: 'A', label: 'Isekai' },
-    { key: 'B', label: 'Mecha' },
-    { key: 'C', label: 'Josei' },
-    { key: 'D', label: 'Slice of life' },
-  ],
-  good: 'B',
-  opponent: members.kenji,
-};
-
-export const affinityPeople = [
-  {
-    member: members.hana,
-    match: '92 %',
-    meta: 'Niv. 11 · Barde · Porto-Novo',
-    bio: 'Toujours partante pour une watch party le samedi soir.',
-    animes: ['lames-du-crepuscule', 'mecha-aurora', 'volley-kaze'],
-  },
-  {
-    member: members.kofi,
-    match: '87 %',
-    meta: 'Niv. 15 · Guerrier · Lomé',
-    bio: 'Champion de quiz, je cherche une guild compétitive.',
-    animes: ['le-dernier-ronin', 'chroniques-du-shogun', 'mecha-aurora'],
-  },
-  {
-    member: members.lina,
-    match: '81 %',
-    meta: 'Niv. 8 · Mage · Abidjan',
-    bio: 'Fan art tous les vendredis, viens voir mes dessins.',
-    animes: ['academie-hoshizora', 'esprits-de-kyoto', 'cuisine-d-edo'],
-  },
-].map((p) => ({ ...p, animes: p.animes.map(anime) }));
-
-// Messages
-
-export interface ConversationPreview {
-  id: string;
-  title: string;
-  member?: Member;
-  guild?: boolean;
-  time: string;
-  preview: string;
-  unread?: number;
-  call?: 'voice' | 'video';
-  href: 'conversation' | 'appel-vocal' | 'appel-video';
-}
-
-export const conversations: ConversationPreview[] = [
-  {
-    id: 'aiko',
-    title: 'Aïko',
-    member: members.aiko,
-    time: '21:04',
-    preview: "Tu as vu la fin de l'épisode 12 ?",
-    unread: 2,
-    href: 'conversation',
-  },
-  {
-    id: 'sakura-ronin',
-    title: 'Sakura Ronin',
-    guild: true,
-    time: '20:41',
-    preview: 'Sora : Je suis là à 20 h, préparez-vous.',
-    href: 'conversation',
-  },
-  {
-    id: 'kenji',
-    title: 'Kenji',
-    member: { ...members.kenji, online: false },
-    time: 'Hier',
-    preview: 'Appel vocal · 18 min',
-    call: 'voice',
-    href: 'appel-vocal',
-  },
-  {
-    id: 'yuna',
-    title: 'Yuna · ta kohai',
-    member: { ...members.yuna, online: false },
-    time: 'Lun.',
-    preview: 'Merci senpai pour la reco !',
-    href: 'conversation',
-  },
-  {
-    id: 'hana',
-    title: 'Hana',
-    member: members.hana,
-    time: 'Dim.',
-    preview: 'Appel vidéo · 42 min',
-    call: 'video',
-    href: 'appel-video',
-  },
-];
-
-export const chat = {
-  with: members.aiko,
-  messages: [
-    { from: 'them' as const, text: "Tu as vu la fin de l'épisode 12 ?" },
-    { from: 'me' as const, text: "Pas encore, j'en suis au 8. Pas de spoil !" },
-    { from: 'them' as const, shared: { text: 'Ma théorie sur le mentor…', postId: 'twist-final' } },
-    { from: 'them' as const, text: 'Promis. Watch party ce soir pour rattraper ?' },
-  ],
-  quickReplies: ['Carrément !', 'Sugoi', '21 h ça marche'],
-  seen: 'Vu à 21:05',
-};
-
-export const watchPartyChat = [
-  {
-    member: members.kenji,
-    text: "Cette musique d'ouverture, frissons",
-    nameTone: 'sakura' as const,
-  },
-  {
-    member: members.yuna,
-    text: 'La scène du pont arrive dans 2 min',
-    nameTone: 'primary' as const,
-  },
-];
-
-export const liveChat = [
-  { name: 'Aïko', tone: 1 as Tone, text: 'Les couleurs sont dingues' },
-  { name: 'Kenji', tone: 2 as Tone, text: 'a offert 50 pièces' },
-  { name: 'Yuna', tone: 3 as Tone, text: 'Tu fais un tuto après ?' },
-];
-
-// Modération
-
-export const reportReasons = [
-  { id: 'spoiler', label: 'Spoiler non signalé', icon: 'eye-slash' as const },
-  { id: 'spam', label: 'Spam ou bot', icon: 'warning' as const },
-  { id: 'harcelement', label: 'Harcèlement', icon: 'prohibit' as const },
-  { id: 'choquant', label: 'Contenu choquant', icon: 'flag' as const },
-  { id: 'faux', label: 'Faux compte', icon: 'user-circle' as const },
-];
-
-/** Formate un nombre à la française : 1 250, 2 340. */
-export const fr = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+/** Classes de joueur (onboarding isekai). */
+export const playerClasses = [
+  { id: 'stratege', name: 'Stratège', description: 'Théories, analyses, prédictions.', icon: 'strategy' },
+  { id: 'mage', name: 'Mage', description: 'Fan art, cosplay, créations.', icon: 'magic-wand' },
+  { id: 'guerrier', name: 'Guerrier', description: 'Débats, versus, compétitions.', icon: 'sword' },
+  { id: 'barde', name: 'Barde', description: 'Watch parties et ambiance.', icon: 'music-notes' },
+] as const;
