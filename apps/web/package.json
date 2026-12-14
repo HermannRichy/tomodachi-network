@@ -20,7 +20,7 @@
     "@tomodachi/design-tokens": "workspace:*",
     "@tomodachi/fixtures": "workspace:*",
     "@tomodachi/types": "workspace:*",
-    "better-auth": "1.7.29",
+    "better-auth": "1.7.30",
     "gsap": "3.15.1",
     "next": "16.5.0",
     "react": "19.3.0",

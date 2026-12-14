@@ -3,7 +3,7 @@
   "main": "expo-router/entry",
   "version": "1.0.0",
   "dependencies": {
-    "@better-auth/expo": "1.7.29",
+    "@better-auth/expo": "1.7.30",
     "@expo-google-fonts/plus-jakarta-sans": "0.4.2",
     "@expo-google-fonts/unbounded": "0.4.1",
     "@expo-google-fonts/zen-kaku-gothic-new": "0.4.2",
@@ -14,7 +14,7 @@
     "@tomodachi/design-tokens": "workspace:*",
     "@tomodachi/fixtures": "workspace:*",
     "@tomodachi/types": "workspace:*",
-    "better-auth": "1.7.29",
+    "better-auth": "1.7.30",
     "expo": "~57.0.28",
     "expo-blur": "~57.0.3",
     "expo-constants": "~57.0.21",
