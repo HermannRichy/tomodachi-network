@@ -1,7 +1,8 @@
 name: Déployer l'API
 
-# Après une CI réussie sur main : construit l'image arm64, la publie sur GitHub (ghcr.io)
-# puis, si les secrets SSH sont configurés, met à jour la VM Oracle.
+# Déploiement sur une VM (Docker) : actif seulement si la variable du dépôt DEPLOY_TARGET vaut « vm ».
+# Après une CI réussie sur main : construit l'image (arm64 et amd64), la publie sur GitHub (ghcr.io)
+# puis, si les secrets SSH sont configurés, met à jour la VM. Sinon, voir deploy-vercel.yml.
 on:
   workflow_run:
     workflows: [CI]
@@ -20,7 +21,7 @@ concurrency:
 jobs:
   image:
     name: Construire et publier l'image
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_dispatch' || (vars.DEPLOY_TARGET == 'vm' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     outputs:
       image: ${{ steps.meta.outputs.image }}

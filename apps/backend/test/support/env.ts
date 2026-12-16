@@ -8,6 +8,7 @@ process.env.WEB_ORIGINS = 'http://localhost:3001';
 process.env.AUTH_REQUIRE_EMAIL_VERIFICATION = 'true';
 process.env.AUTH_RATE_LIMIT = 'false';
 process.env.JOBS_ENABLED = 'false';
+process.env.CRON_SECRET = 'cle-cron-de-test-assez-longue';
 process.env.LOG_LEVEL = 'silent';
 process.env.GUILD_MIN_LEVEL = '10';
 process.env.GUILD_COST = '500';

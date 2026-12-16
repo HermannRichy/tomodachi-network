@@ -10,14 +10,15 @@ pnpm workspaces + Turborepo. Node 22, pnpm 10.
 | --- | --- |
 | `apps/mobile` | Expo SDK 57, Expo Router, NativeWind 4 (Tailwind 3), React Native 0.86 |
 | `apps/web` | Next.js 16 (App Router), Tailwind CSS 4 |
-| `apps/backend` | API NestJS 12 (ESM), Prisma 7 + PostgreSQL, Redis, Better Auth, socket.io. Voir `apps/backend/README.md` |
+| `apps/backend` | API NestJS 12 (ESM), Prisma 7 + PostgreSQL, Redis, Better Auth, socket.io ou Ably. Voir `apps/backend/README.md` |
 | `packages/design-tokens` | Source de vérité du design system : `tokens.json` → CSS web, preset NativeWind, constantes TS |
 | `packages/types` | Schémas Zod et types partagés entre API, web et mobile |
 | `packages/fixtures` | Données de démo V3 (photos libres de droits dans `assets/`, images notées `asset:<nom>`) |
-| `packages/client` | Client de l'API partagé web/mobile : contrat `TomoApi`, implémentation HTTP et démo (en mémoire), hooks React Query, socket.io, formatages |
+| `packages/client` | Client de l'API partagé web/mobile : contrat `TomoApi`, implémentation HTTP et démo (en mémoire), hooks React Query, direct (socket.io ou Ably, `connectRealtime`), formatages |
 | `packages/config` | `tsconfig.base.json` partagé |
 | `infra/docker` | `docker-compose.yml` de développement (PostgreSQL 17, Redis 7) |
-| `infra/prod` | Production sur la VM Oracle : compose (API, PostgreSQL, Redis, Caddy), `.env.example`, sauvegardes, guide `README.md` |
+| `infra/vercel` | Production actuelle sur Vercel (API et web), Neon, Upstash, Ably, Cloudinary, cron-job.org : guide `README.md` |
+| `infra/prod` | Variante sur une VM (Docker) : compose (API, PostgreSQL, Redis, Caddy), `.env.example`, sauvegardes, guide `README.md` |
 | `infra/k6` | Test de charge |
 | `docs/maquettes` | Les 40 écrans de référence (spécification visuelle) |
 | `docs/design-system` | Brand book et composants du design system |
@@ -43,19 +44,22 @@ Dans `apps/mobile`, ajouter une dépendance avec `npx expo install <paquet>` pou
 ## API (V1 terminée)
 
 - Routes sous `/api`, Better Auth sous `/api/auth`, Swagger sur `/api/docs`, socket.io sur `/api/socket.io`. Liste complète et événements temps réel : `apps/backend/README.md`.
-- Variables d'environnement : `apps/backend/src/config/env.ts` (vérifiées au démarrage) ; production : `infra/prod/.env.example`.
+- Variables d'environnement : `apps/backend/src/config/env.ts` (vérifiées au démarrage) ; production : `infra/vercel/README.md` (Vercel) ou `infra/prod/.env.example` (VM).
 - Prisma 7 : client généré dans `src/generated/prisma` (ignoré par Git, recréé au `pnpm install`), URL dans `prisma.config.ts`, adaptateur `@prisma/adapter-pg`. Nouvelle migration : `pnpm --filter @tomodachi/backend db:migrate --name …`.
 - Validation : schémas Zod de `packages/types` (`src/api.ts`) avec `ZodPipe`. Dans un contrôleur, typer les paramètres avec `z.infer<typeof Schema>` (pas le nom du schéma seul, sinon Swagger plante sous SWC).
 - Règles métier : niveaux 50·n·(n−1) EXP, barème et plafonds dans `gamification/exp.service.ts`, guild dès le niveau 10 pour 500 pièces, senpai niveau 10+ avec 3 kohai max, masquage automatique au 3e signalement, suspension de 7 jours au 3e avertissement.
-- CI : `.github/workflows/ci.yml` (types, lint, build, tests unitaires, e2e, gitleaks) puis `deploy-api.yml` (image arm64 sur ghcr.io, mise à jour de la VM par SSH si les secrets existent).
+- Deux modes (`RUNTIME`, serverless choisi tout seul sur Vercel) : **serverless** = direct par Ably (`ABLY_API_KEY`), push envoyés directement (`common/defer.ts`, `waitUntil`), tâches d'entretien appelées par cron-job.org sur `/api/cron/*` (`CRON_SECRET`) ; **server** = socket.io, BullMQ et `@nestjs/schedule`. Toute nouvelle fonctionnalité doit marcher dans les deux : pas de travail en arrière-plan ni de minuterie dans le processus sans passer par `defer` ou `/api/cron`.
+- Images : Cloudinary si `CLOUDINARY_*` est renseigné (formulaire POST signé), sinon Cloudflare R2 (PUT signé). Les apps suivent `method` et `fields` renvoyés par `/uploads/presign`.
+- Sur Vercel, l'entrée est `dist/main.js` compilé par `nest build` (`apps/backend/vercel.json` : `outputDirectory: dist`, région `fra1`).
+- CI : `.github/workflows/ci.yml` (types, lint, build, tests unitaires, e2e, gitleaks) puis `deploy-vercel.yml` (migrations sur Neon, `vercel build` et `vercel deploy --prebuilt` de l'API puis du web avec `VERCEL_TOKEN`). `deploy-api.yml` (image Docker, VM par SSH) ne tourne que si la variable du dépôt `DEPLOY_TARGET` vaut `vm`.
 
 ## Stack backend retenue
 
 - NestJS + TypeScript, Prisma + PostgreSQL, Redis + BullMQ (cache du feed, files d'attente).
 - Authentification centralisée dans l'API avec Better Auth (`@thallesp/nestjs-better-auth`) : email + mot de passe, vérification d'email, Google, Discord, Apple, 2FA. Le mobile stocke les tokens dans Expo SecureStore.
-- Temps réel : WebSockets NestJS (messagerie, notifications, présence) ; WebRTC + LiveKit pour appels de groupe, lives et watch parties.
+- Temps réel : socket.io (serveur permanent) ou Ably (serverless) derrière la même interface du client partagé (messagerie, notifications, présence, watch parties) ; WebRTC + LiveKit pour appels de groupe et lives.
 - Anti-abus : rate limiting (`@nestjs/throttler`), CAPTCHA Cloudflare Turnstile, signalements, modération.
-- Hébergement : VM Oracle Cloud Always Free (API, PostgreSQL, Redis) derrière Cloudflare ; web sur Vercel ; mobile sur les stores via EAS.
+- Hébergement (déc. 2026, sans carte bancaire) : API et web sur Vercel (comptes networktomodachi@gmail.com, dépôt resté sur HermannRichy, déploiement par GitHub Actions), PostgreSQL sur Neon, Redis sur Upstash, direct sur Ably, images sur Cloudinary, tâches par cron-job.org ; mobile sur les stores via EAS. Le web relaie `/api/*` vers l'API (`API_PROXY_TARGET`) pour que les cookies restent sur son domaine. Variante VM (Docker) conservée dans `infra/prod`.
 - Feed : chronologique d'abord, puis score d'engagement avec décroissance, puis personnalisation par animes.
 
 ## Design system (V3)

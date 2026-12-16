@@ -26,7 +26,16 @@ const EnvSchema = z.object({
   /** Nombre de proxies devant l'API (Cloudflare + Caddy en prod). */
   TRUST_PROXY: z.coerce.number().int().min(0).default(1),
 
+  /**
+   * server : un processus permanent (VM, Docker) avec socket.io, BullMQ et les tâches planifiées internes.
+   * serverless : fonctions Vercel ; temps réel par Ably, push envoyés directement, tâches appelées par /api/cron.
+   * Par défaut : serverless sur Vercel, server ailleurs.
+   */
+  RUNTIME: z.enum(['server', 'serverless']).default('server'),
+
   DATABASE_URL: z.string().min(1),
+  /** Connexions PostgreSQL ouvertes par instance (3 suffit en serverless avec l'URL « pooled » de Neon). */
+  DB_POOL_MAX: z.coerce.number().int().min(1).default(10),
   REDIS_URL: z.string().min(1),
 
   BETTER_AUTH_SECRET: z.string().min(32, 'BETTER_AUTH_SECRET doit faire au moins 32 caractères'),
@@ -55,6 +64,15 @@ const EnvSchema = z.object({
   R2_BUCKET: z.string().optional(),
   /** Adresse publique des fichiers, par exemple https://cdn.tomodachi.app */
   CDN_PUBLIC_URL: z.string().optional(),
+  /** Images sur Cloudinary (prioritaire sur R2 si renseigné) : Settings > API Keys. */
+  CLOUDINARY_CLOUD_NAME: z.string().optional(),
+  CLOUDINARY_API_KEY: z.string().optional(),
+  CLOUDINARY_API_SECRET: z.string().optional(),
+
+  /** Temps réel par Ably (obligatoire en serverless pour le direct) : clé « Root » de l'app Ably. */
+  ABLY_API_KEY: z.string().optional(),
+  /** Clé attendue par /api/cron/* (en-tête « Authorization: Bearer … »). openssl rand -hex 24 */
+  CRON_SECRET: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(16, 'CRON_SECRET doit faire au moins 16 caractères').optional()),
 
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
@@ -75,7 +93,9 @@ const EnvSchema = z.object({
 export type Env = z.infer<typeof EnvSchema>;
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const parsed = EnvSchema.safeParse(source);
+  // Vercel définit VERCEL=1 : on y passe en serverless sauf choix explicite.
+  const input = { ...source, RUNTIME: source.RUNTIME || (source.VERCEL ? 'serverless' : undefined) };
+  const parsed = EnvSchema.safeParse(input);
   if (!parsed.success) {
     const lines = parsed.error.issues.map((i) => `  - ${i.path.join('.')} : ${i.message}`).join('\n');
     throw new Error(`Configuration invalide :\n${lines}`);
@@ -85,3 +105,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
 
 /** Configuration chargée une fois au démarrage. */
 export const env: Env = loadEnv();
+
+/** Mode du direct : Ably si la clé est là, sinon socket.io sur un serveur permanent, sinon rien. */
+export const realtimeProvider = (e: Env = env): 'ably' | 'socketio' | 'none' =>
+  e.ABLY_API_KEY ? 'ably' : e.RUNTIME === 'server' ? 'socketio' : 'none';

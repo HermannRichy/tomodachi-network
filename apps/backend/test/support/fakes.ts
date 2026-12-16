@@ -42,6 +42,9 @@ export class FakeStorage {
   async presignPut(key: string) {
     return `https://r2.test/upload/${key}?signature=test`;
   }
+  async presignUpload(key: string, contentType: string) {
+    return { uploadUrl: await this.presignPut(key), method: 'PUT' as const, headers: { 'Content-Type': contentType } };
+  }
   async head(key: string) {
     return this.uploaded.get(key) ?? null;
   }

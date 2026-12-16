@@ -14,12 +14,25 @@ export async function pickImages(max = 4): Promise<Picked[]> {
   }));
 }
 
-/** Envoie une image vers le stockage (adresse signée) et renvoie l'identifiant du média. */
+/**
+ * Envoie une image directement au stockage (autorisation signée par l'API) et renvoie l'identifiant du média.
+ * R2 : PUT du fichier brut. Cloudinary : formulaire POST avec les champs signés et le fichier dans « file ».
+ */
 export async function uploadImage(api: TomoApi, img: Picked, kind: 'avatar' | 'banner' | 'post' = 'post') {
-  const { mediaId, uploadUrl, headers } = await api.presign(kind, img.type, img.size);
+  const { mediaId, uploadUrl, headers, method = 'PUT', fields } = await api.presign(kind, img.type, img.size);
   if (uploadUrl) {
-    const blob = await (await fetch(img.uri)).blob();
-    const res = await fetch(uploadUrl, { method: 'PUT', body: blob, headers });
+    let res: Response;
+    if (method === 'POST') {
+      const form = new FormData();
+      Object.entries(fields ?? {}).forEach(([k, v]) => form.append(k, v));
+      const ext = img.type === 'image/png' ? 'png' : img.type === 'image/webp' ? 'webp' : 'jpg';
+      // React Native : un fichier local se joint au formulaire avec son adresse, son nom et son type.
+      form.append('file', { uri: img.uri, name: `image.${ext}`, type: img.type } as unknown as Blob);
+      res = await fetch(uploadUrl, { method: 'POST', body: form });
+    } else {
+      const blob = await (await fetch(img.uri)).blob();
+      res = await fetch(uploadUrl, { method: 'PUT', body: blob, headers });
+    }
     if (!res.ok) throw new Error('L’envoi de l’image a échoué. Réessaie.');
   }
   await api.confirmUpload(mediaId);

@@ -67,7 +67,18 @@ export interface TomoApi {
   sendDanmaku(id: string, text: string, atSeconds: number): Promise<DanmakuView>;
   /** Images : adresse signée R2 puis confirmation. L'envoi du fichier lui-même dépend de la plateforme. */
   report(input: { targetType: 'post' | 'comment' | 'user' | 'message'; targetId: string; reason: 'spoiler' | 'spam' | 'harcelement' | 'choquant' | 'faux' | 'autre'; details?: string }): Promise<unknown>;
-  presign(kind: 'avatar' | 'banner' | 'post', contentType: 'image/jpeg' | 'image/png' | 'image/webp', size: number): Promise<{ mediaId: string; uploadUrl: string; headers: Record<string, string> }>;
+  presign(
+    kind: 'avatar' | 'banner' | 'post',
+    contentType: 'image/jpeg' | 'image/png' | 'image/webp',
+    size: number,
+  ): Promise<{
+    mediaId: string;
+    uploadUrl: string;
+    headers: Record<string, string>;
+    /** PUT du fichier brut (R2) ou formulaire POST avec `fields` et le fichier dans « file » (Cloudinary). */
+    method?: 'PUT' | 'POST';
+    fields?: Record<string, string>;
+  }>;
   confirmUpload(mediaId: string): Promise<{ id: string; url: string | null }>;
 }
 

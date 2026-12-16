@@ -1,6 +1,8 @@
 # API Tomodachi
 
-NestJS 12 (ESM) · Prisma 7 + PostgreSQL 17 · Redis 7 (cache, présence, files BullMQ) · Better Auth · socket.io.
+NestJS 12 (ESM) · Prisma 7 + PostgreSQL 17 · Redis 7 (cache, présence, files BullMQ) · Better Auth · socket.io ou Ably.
+
+Deux modes (`RUNTIME`) : **server** (VM, Docker : socket.io, BullMQ, tâches planifiées internes) et **serverless** (Vercel : direct par Ably, push envoyés directement, tâches appelées par cron-job.org sur `/api/cron/*`). Sur Vercel, le mode serverless est choisi tout seul. Mise en ligne : `infra/vercel/README.md` (Vercel) ou `infra/prod/README.md` (VM).
 
 Documentation interactive : `/api/docs` (routes métier) et `/api/auth/reference` (connexion). Mise en production : [infra/prod/README.md](../../infra/prod/README.md).
 
@@ -26,11 +28,11 @@ pnpm --filter @tomodachi/backend db:seed     # données de démo (après build)
 | `animes` | Catalogue (AniList, mis en cache), favoris, liste de visionnage |
 | `gamification` | EXP (barème et plafonds dans `exp.service.ts`), niveaux, arc et défis, classements |
 | `guilds` | Création (niveau 10 et 500 pièces), adhésion, rôles, discussion de guild |
-| `messaging`, `realtime` | Messages privés et de guild, socket.io, présence |
+| `messaging`, `realtime` | Messages privés et de guild, direct (socket.io ou Ably), présence |
 | `notifications` | Notifications enregistrées, en direct et push (Expo, Web Push) |
 | `moderation` | Signalements, masquage automatique, avertissements, suspensions, espace admin |
-| `uploads`, `storage` | Images sur Cloudflare R2 par adresse signée |
-| `jobs` | Tâches planifiées (rangs des guilds, nettoyage) |
+| `uploads`, `storage` | Images sur Cloudinary ou Cloudflare R2, déposées directement par l'app avec une autorisation signée |
+| `jobs` | Tâches d'entretien (rangs des guilds, nettoyage) : horloge interne ou `/api/cron/*` protégé par `CRON_SECRET` |
 
 Les modules communiquent par événements internes (`common/events.ts`) : publier émet `post.created`, que la gamification écoute pour donner l'EXP et faire avancer les défis.
 
@@ -43,7 +45,10 @@ Les modules communiquent par événements internes (`common/events.ts`) : publie
 
 ## Temps réel
 
-socket.io sur le chemin `/api/socket.io`. Web : cookie de session. Mobile : `io(API, { path: '/api/socket.io', auth: { token } })`.
+`GET /api/realtime/info` indique la technique : `socketio`, `ably` ou `none`. Le client partagé (`packages/client`, `connectRealtime`) s'y adapte tout seul et garde la même interface (`on`, `off`, `emit`, `disconnect`).
+
+- **socket.io** (serveur permanent) : chemin `/api/socket.io`. Web : cookie de session. Mobile : `io(API, { path: '/api/socket.io', auth: { token } })`.
+- **Ably** (serverless) : `GET /api/realtime/token` donne un jeton Ably limité à l'abonnement au canal `user:<id>` et aux canaux `party:<id>` des watch parties du membre. Les signaux partent en HTTP : `POST /api/realtime/typing { conversationId }`, `POST /api/realtime/presence/ping` (toutes les 60 s), `POST /api/realtime/presence/offline`, `POST /api/realtime/presence/query { userIds }`.
 
 | Événement reçu | Contenu |
 | --- | --- |
@@ -83,4 +88,4 @@ Pagination : `?cursor=…&limit=20`, réponse `{ items, nextCursor }`. Erreurs d
 
 ## Tests
 
-Les tests de bout en bout démarrent la vraie application sur une base vide (`tomodachi_test`, recréée à chaque lancement à partir des migrations) et un vrai Redis. AniList et R2 sont remplacés par des faux (`test/support/fakes.ts`). SWC compile les décorateurs pour Vitest.
+Les tests de bout en bout démarrent la vraie application sur une base vide (`tomodachi_test`, recréée à chaque lancement à partir des migrations) et un vrai Redis. AniList et le stockage des images sont remplacés par des faux (`test/support/fakes.ts`). SWC compile les décorateurs pour Vitest.

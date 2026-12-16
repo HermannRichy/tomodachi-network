@@ -1,4 +1,4 @@
-// Temps réel (socket.io) : messages, notifications, watch parties. Aucun socket en mode démo.
+// Temps réel (socket.io ou Ably, selon l'API) : messages, notifications, watch parties. Aucun direct en mode démo.
 import { useQueryClient } from '@tanstack/react-query';
 import { connectRealtime, keys, type Socket } from '@tomodachi/client';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';

@@ -1,0 +1,108 @@
+name: Déployer sur Vercel
+
+# Après une CI réussie sur main : applique les migrations sur Neon, puis déploie l'API et le site
+# sur le compte Vercel de Tomodachi (jeton VERCEL_TOKEN), sans lien direct entre GitHub et Vercel.
+# Désactivé si la variable du dépôt DEPLOY_TARGET vaut « vm » (déploiement sur une VM, voir deploy-api.yml).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-vercel
+  cancel-in-progress: false
+
+env:
+  VERCEL_CLI: vercel@69.2.0
+  VERCEL_TELEMETRY_DISABLED: '1'
+  TURBO_TELEMETRY_DISABLED: '1'
+
+jobs:
+  api:
+    name: API (migrations puis déploiement)
+    if: vars.DEPLOY_TARGET != 'vm' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
+    steps:
+      - name: Secrets Vercel absents
+        if: env.VERCEL_TOKEN == '' || env.VERCEL_ORG_ID == '' || env.VERCEL_PROJECT_ID == ''
+        run: |
+          echo "::error::Ajoute VERCEL_TOKEN, VERCEL_ORG_ID et VERCEL_API_PROJECT_ID dans les secrets du dépôt (voir infra/vercel/README.md)."
+          exit 1
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: npm install --global ${{ env.VERCEL_CLI }}
+      - name: Récupérer les réglages et variables du projet Vercel
+        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+      - name: Installer les dépendances
+        run: pnpm install --frozen-lockfile
+        env:
+          # prisma generate (postinstall) lit cette adresse sans s'y connecter.
+          DATABASE_URL: ${{ secrets.DATABASE_URL_UNPOOLED }}
+      - name: Appliquer les migrations sur la base
+        run: pnpm --filter @tomodachi/backend db:deploy
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_UNPOOLED }}
+      - name: Construire
+        run: vercel build --prod --token="$VERCEL_TOKEN"
+      - name: Déployer
+        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+      - name: Vérifier que l'API répond
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          # Adresse de production (ex. https://tomodachi-api.vercel.app) : l'adresse unique du déploiement
+          # est protégée par Vercel et répondrait 401.
+          if [ -z "$API_URL" ]; then echo "::notice::Ajoute la variable API_URL au dépôt pour vérifier l'API après chaque déploiement."; exit 0; fi
+          for i in $(seq 1 12); do
+            if curl -fsS "$API_URL/api/health"; then echo; echo "API en ligne"; exit 0; fi
+            sleep 5
+          done
+          echo "::error::L'API ne répond pas sur $API_URL/api/health (voir les logs du projet sur vercel.com)"
+          exit 1
+
+  web:
+    name: Site web
+    needs: api
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_WEB_PROJECT_ID }}
+    steps:
+      - name: Secret du projet web absent
+        if: env.VERCEL_PROJECT_ID == ''
+        run: |
+          echo "::error::Ajoute VERCEL_WEB_PROJECT_ID dans les secrets du dépôt (voir infra/vercel/README.md)."
+          exit 1
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: npm install --global ${{ env.VERCEL_CLI }}
+      - run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+      - name: Construire
+        run: vercel build --prod --token="$VERCEL_TOKEN"
+        env:
+          # Seulement pour le postinstall de l'API (même dépôt) : aucune connexion n'est ouverte.
+          DATABASE_URL: postgresql://build:build@localhost:5432/build
+      - name: Déployer
+        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"

@@ -1,6 +1,7 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import type { Queue } from 'bullmq';
+import { defer } from '../common/defer.js';
 import { cursorArgs, toPage } from '../common/pagination.js';
 import { env } from '../config/env.js';
 import type { NotificationType, Prisma } from '../generated/prisma/client.js';
@@ -10,7 +11,7 @@ import { StorageService } from '../storage/storage.service.js';
 import { toUserCard, userCardSelect } from '../users/mappers.js';
 import { describe } from './describe.js';
 import { PUSH_QUEUE } from './push.processor.js';
-import type { PushJob } from './push.service.js';
+import { PushService, type PushJob } from './push.service.js';
 
 const MENTIONS: NotificationType[] = ['comment', 'reply'];
 const GUILD: NotificationType[] = ['guild_join', 'guild_request'];
@@ -31,6 +32,7 @@ export class NotificationsService {
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeService,
     private readonly storage: StorageService,
+    private readonly pushService: PushService,
     @Optional() @InjectQueue(PUSH_QUEUE) private readonly queue?: Queue<PushJob>,
   ) {}
 
@@ -58,15 +60,23 @@ export class NotificationsService {
     return item;
   }
 
-  /** Notification push seule (sans entrée dans la liste), par exemple pour un message privé. */
+  /**
+   * Notification push seule (sans entrée dans la liste), par exemple pour un message privé.
+   * Serveur permanent : passe par la file BullMQ (3 essais). Serverless : envoyée directement, en arrière-plan.
+   */
   async push(userId: string, title: string, body: string, data: Record<string, unknown> = {}) {
-    if (!this.queue || !env.JOBS_ENABLED) return;
+    if (!env.JOBS_ENABLED) return;
     const profile = await this.prisma.profile.findUnique({ where: { userId }, select: { pushEnabled: true } });
     if (!profile?.pushEnabled) return;
     const hasToken = await this.prisma.pushToken.count({ where: { userId } });
     if (!hasToken) return;
+    const job: PushJob = { userId, title, body: body.slice(0, 180), data };
+    if (!this.queue) {
+      defer('Push', () => this.pushService.send(job));
+      return;
+    }
     await this.queue
-      .add('send', { userId, title, body: body.slice(0, 180), data }, { attempts: 3, backoff: { type: 'exponential', delay: 5000 }, removeOnComplete: 1000, removeOnFail: 1000 })
+      .add('send', job, { attempts: 3, backoff: { type: 'exponential', delay: 5000 }, removeOnComplete: 1000, removeOnFail: 1000 })
       .catch((e: Error) => this.logger.warn(`File push indisponible : ${e.message}`));
   }
 

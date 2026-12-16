@@ -1,5 +1,5 @@
 'use client';
-// Temps réel (socket.io) : nouveaux messages, notifications, frappe, watch parties.
+// Temps réel (socket.io ou Ably, selon l'API) : nouveaux messages, notifications, frappe, watch parties.
 // En mode démo, aucun socket : les écrans fonctionnent avec les données locales.
 import { useQueryClient } from '@tanstack/react-query';
 import { connectRealtime, keys, type Socket } from '@tomodachi/client';

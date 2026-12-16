@@ -34,9 +34,11 @@ import { StorageModule } from './storage/storage.module.js';
 import { UploadsModule } from './uploads/uploads.module.js';
 import { UsersModule } from './users/users.module.js';
 
-const jobs: DynamicModule[] = env.JOBS_ENABLED
-  ? [ScheduleModule.forRoot(), { module: JobsModule }]
-  : [];
+// Serveur permanent : files d'attente BullMQ et tâches planifiées internes.
+// Serverless : ni l'un ni l'autre ; les push partent directement et cron-job.org appelle /api/cron/*.
+const server = env.RUNTIME === 'server';
+const queues: DynamicModule[] = server ? [BullModule.forRoot({ connection: { url: env.REDIS_URL } })] : [];
+const scheduler: DynamicModule[] = server && env.JOBS_ENABLED ? [ScheduleModule.forRoot(), JobsModule.withScheduler()] : [JobsModule.withoutScheduler()];
 
 @Module({
   imports: [
@@ -54,7 +56,7 @@ const jobs: DynamicModule[] = env.JOBS_ENABLED
       throttlers: [{ name: 'default', ttl: 60_000, limit: 120 }],
       skipIf: () => env.NODE_ENV === 'test',
     }),
-    BullModule.forRoot({ connection: { url: env.REDIS_URL } }),
+    ...queues,
     PrismaModule,
     RedisModule,
     MailModule,
@@ -82,7 +84,7 @@ const jobs: DynamicModule[] = env.JOBS_ENABLED
     OmikujiModule,
     WatchPartiesModule,
     HealthModule,
-    ...jobs,
+    ...scheduler,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AppThrottlerGuard },

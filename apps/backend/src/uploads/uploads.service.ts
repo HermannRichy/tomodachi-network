@@ -9,7 +9,8 @@ const MAX = 5 * 1024 * 1024;
 
 /**
  * Envoi d'images en deux temps :
- * 1. POST /uploads/presign → adresse signée ; l'app envoie le fichier directement à R2 (PUT).
+ * 1. POST /uploads/presign → autorisation signée ; l'app envoie le fichier directement au stockage
+ *    (R2 : PUT du fichier ; Cloudinary : formulaire POST avec `fields` + le fichier dans « file »).
  * 2. POST /uploads/:id/confirm → l'API vérifie le fichier et le marque prêt.
  */
 @Injectable()
@@ -27,12 +28,10 @@ export class UploadsService {
     const media = await this.prisma.media.create({
       data: { ownerId: userId, key, kind: input.kind, contentType: input.contentType, size: input.size },
     });
-    const uploadUrl = await this.storage.presignPut(key, input.contentType, input.size);
+    const target = await this.storage.presignUpload(key, input.contentType, input.size);
     return {
       mediaId: media.id,
-      uploadUrl,
-      method: 'PUT',
-      headers: { 'Content-Type': input.contentType },
+      ...target,
       publicUrl: this.storage.url(key),
       expiresIn: 300,
     };

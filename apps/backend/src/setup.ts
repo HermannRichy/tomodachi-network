@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import type { Express } from 'express';
-import { env } from './config/env.js';
+import { env, realtimeProvider } from './config/env.js';
 import { RedisIoAdapter } from './realtime/redis-io.adapter.js';
 
 /** Réglages communs à l'API réelle et aux tests. */
@@ -45,7 +45,7 @@ export function configureApp(app: INestApplication, opts: { realtime?: boolean }
     });
   }
 
-  if (opts.realtime !== false) {
+  if (opts.realtime !== false && realtimeProvider() === 'socketio') {
     const adapter = new RedisIoAdapter(app, env.REDIS_URL);
     adapter.connect();
     app.useWebSocketAdapter(adapter);

@@ -125,6 +125,13 @@ export type SendMessageInput = z.infer<typeof SendMessageInput>;
 
 export const NotificationsQuery = Cursor.extend({ filter: z.enum(['tout', 'mentions', 'guild']).default('tout') });
 export const MarkReadInput = z.object({ ids: z.array(z.string()).max(200).optional() });
+
+// Direct (routes HTTP utilisées avec Ably en serverless)
+
+export const TypingInput = z.object({ conversationId: z.string().min(1).max(64) });
+export type TypingInput = z.infer<typeof TypingInput>;
+export const PresenceQueryInput = z.object({ userIds: z.array(z.string().min(1).max(64)).max(100) });
+export type PresenceQueryInput = z.infer<typeof PresenceQueryInput>;
 export const PushTokenInput = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('expo'), token: z.string().min(10).max(300) }),
   z.object({
