@@ -43,6 +43,8 @@ export const animes = {
   isekai: anime('demo-isekai-boulanger', 'Isekai Boulanger', 'crepuscule', 12, ['Isekai', 'Comédie']),
   lames2: anime('demo-lames-du-crepuscule-2', 'Lames du crépuscule · Saison 2', 'chateau', 12, ['Action', 'Fantasy']),
   hoshizora: anime('demo-academie-hoshizora', 'Académie Hoshizora', 'tour', 12, ['Comédie', 'École'], 2025),
+  volley: anime('demo-volley-kaze', 'Volley Kaze', 'rue', 25, ['Sport'], 2025),
+  edo: anime('demo-cuisine-d-edo', 'Cuisine d’Edo', 'village', 12, ['Slice of life', 'Cuisine'], 2024),
 } satisfies Record<string, AnimeView>;
 
 /** Grimoires de démo : trèfle et magie de chaque membre. */

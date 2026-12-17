@@ -241,7 +241,7 @@ export function ImportSheet({ magic, onClose }: { magic: string; onClose: () => 
 
   if (done) {
     return (
-      <Sheet magic={magic} onClose={onClose} title={<T variant="heading">Import terminé</T>} footer={<Button block onPress={onClose}>Voir mon grimoire</Button>}>
+      <Sheet magic={magic} onClose={onClose} title={<T variant="heading">Import terminé</T>} footer={<MagicButton magic={magic} onPress={onClose}>Voir mon grimoire</MagicButton>}>
         <View className="items-center py-6">
           <Kami mood="joie" size={120} />
           <T variant="title" className="mt-3">{done.added} anime{done.added > 1 ? 's' : ''} ajouté{done.added > 1 ? 's' : ''}</T>

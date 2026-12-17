@@ -240,7 +240,7 @@ export function ImportSheet({ onClose }: { onClose: () => void }) {
 
   if (done) {
     return (
-      <Sheet title={<p className="font-display text-[18px] font-semibold">Import terminé</p>} onClose={onClose} footer={<Button block onClick={onClose}>Voir mon grimoire</Button>}>
+      <Sheet title={<p className="font-display text-[18px] font-semibold">Import terminé</p>} onClose={onClose} footer={<button type="button" onClick={onClose} className="magic-fill flex h-12 w-full items-center justify-center rounded-pill text-[15px] font-bold">Voir mon grimoire</button>}>
         <div className="flex flex-col items-center py-6 text-center">
           <Kami mood="joie" size={120} />
           <p className="font-display mt-3 text-title">{done.added} anime{done.added > 1 ? 's' : ''} ajouté{done.added > 1 ? 's' : ''}</p>
