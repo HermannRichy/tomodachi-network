@@ -17,6 +17,12 @@
   --tomo-glass: rgba(255,255,255,0.74);
   --tomo-glass-border: rgba(255,255,255,0.92);
   --tomo-glass-shadow: 0 12px 32px rgba(17,19,60,0.06);
+  --tomo-gold: #C9A24B;
+  /* Hors d'un écran du grimoire, la couleur de magie retombe sur le violet. */
+  --tomo-magic: var(--tomo-primary);
+  --tomo-magic-strong: var(--tomo-primary-strong);
+  --tomo-magic-soft: var(--tomo-primary-soft);
+  --tomo-on-magic: var(--tomo-on-primary);
   color-scheme: light;
 }
 
@@ -37,7 +43,154 @@
   --tomo-glass: rgba(22,25,70,0.72);
   --tomo-glass-border: rgba(255,255,255,0.08);
   --tomo-glass-shadow: 0 12px 32px rgba(0,0,0,0.3);
+  --tomo-gold: #E2C27A;
   color-scheme: dark;
+}
+
+/* Grimoire : classe .magic-<id> sur un conteneur. */
+.magic-feu {
+  --tomo-magic: #E8452C;
+  --tomo-magic-strong: #B8321C;
+  --tomo-magic-soft: #FDE9E5;
+  --tomo-on-magic: #11133C;
+}
+.dark .magic-feu {
+  --tomo-magic: #FF6B52;
+  --tomo-magic-strong: #FF9B88;
+  --tomo-magic-soft: #3A1A2E;
+  --tomo-on-magic: #11133C;
+}
+.magic-eau {
+  --tomo-magic: #1E9BD7;
+  --tomo-magic-strong: #0E6F9E;
+  --tomo-magic-soft: #E3F4FC;
+  --tomo-on-magic: #11133C;
+}
+.dark .magic-eau {
+  --tomo-magic: #4DBDF0;
+  --tomo-magic-strong: #8DD6F7;
+  --tomo-magic-soft: #12294A;
+  --tomo-on-magic: #11133C;
+}
+.magic-vent {
+  --tomo-magic: #2FB67C;
+  --tomo-magic-strong: #1B7F55;
+  --tomo-magic-soft: #E2F6EC;
+  --tomo-on-magic: #11133C;
+}
+.dark .magic-vent {
+  --tomo-magic: #4FD49A;
+  --tomo-magic-strong: #8DE5BE;
+  --tomo-magic-soft: #103236;
+  --tomo-on-magic: #11133C;
+}
+.magic-terre {
+  --tomo-magic: #A06B3B;
+  --tomo-magic-strong: #7A522D;
+  --tomo-magic-soft: #F3EADF;
+  --tomo-on-magic: #FFFFFF;
+}
+.dark .magic-terre {
+  --tomo-magic: #C99A6B;
+  --tomo-magic-strong: #DDBB96;
+  --tomo-magic-soft: #2D2433;
+  --tomo-on-magic: #11133C;
+}
+.magic-foudre {
+  --tomo-magic: #F2B705;
+  --tomo-magic-strong: #8A6500;
+  --tomo-magic-soft: #FDF4D6;
+  --tomo-on-magic: #11133C;
+}
+.dark .magic-foudre {
+  --tomo-magic: #FFCF3A;
+  --tomo-magic-strong: #FFE08A;
+  --tomo-magic-soft: #2F2A2A;
+  --tomo-on-magic: #11133C;
+}
+.magic-glace {
+  --tomo-magic: #5CB8E0;
+  --tomo-magic-strong: #2A7396;
+  --tomo-magic-soft: #E9F6FC;
+  --tomo-on-magic: #11133C;
+}
+.dark .magic-glace {
+  --tomo-magic: #9ADCF5;
+  --tomo-magic-strong: #C2EBFA;
+  --tomo-magic-soft: #172C4D;
+  --tomo-on-magic: #11133C;
+}
+.magic-lumiere {
+  --tomo-magic: #E3AE2E;
+  --tomo-magic-strong: #8C6A12;
+  --tomo-magic-soft: #FBF3DC;
+  --tomo-on-magic: #11133C;
+}
+.dark .magic-lumiere {
+  --tomo-magic: #F7D37A;
+  --tomo-magic-strong: #FBE4AA;
+  --tomo-magic-soft: #302A30;
+  --tomo-on-magic: #11133C;
+}
+.magic-ombre {
+  --tomo-magic: #4B3F8F;
+  --tomo-magic-strong: #3A2F78;
+  --tomo-magic-soft: #E9E6F5;
+  --tomo-on-magic: #FFFFFF;
+}
+.dark .magic-ombre {
+  --tomo-magic: #8F82E0;
+  --tomo-magic-strong: #B8AEF0;
+  --tomo-magic-soft: #201C4A;
+  --tomo-on-magic: #11133C;
+}
+.magic-temps {
+  --tomo-magic: #1AA6A0;
+  --tomo-magic-strong: #0F7470;
+  --tomo-magic-soft: #E0F5F4;
+  --tomo-on-magic: #11133C;
+}
+.dark .magic-temps {
+  --tomo-magic: #47CEC7;
+  --tomo-magic-strong: #8FE3DE;
+  --tomo-magic-soft: #0F3040;
+  --tomo-on-magic: #11133C;
+}
+.magic-reve {
+  --tomo-magic: #E46FB4;
+  --tomo-magic-strong: #B03E82;
+  --tomo-magic-soft: #FCE8F3;
+  --tomo-on-magic: #11133C;
+}
+.dark .magic-reve {
+  --tomo-magic: #F59ACD;
+  --tomo-magic-strong: #F8C0DF;
+  --tomo-magic-soft: #3A1C40;
+  --tomo-on-magic: #11133C;
+}
+.magic-cosmos {
+  --tomo-magic: #2B4BCF;
+  --tomo-magic-strong: #2539A8;
+  --tomo-magic-soft: #E5EAFB;
+  --tomo-on-magic: #FFFFFF;
+}
+.dark .magic-cosmos {
+  --tomo-magic: #6F8BFF;
+  --tomo-magic-strong: #A8B8FF;
+  --tomo-magic-soft: #18205A;
+  --tomo-on-magic: #11133C;
+}
+.magic-cristal {
+  --tomo-magic: #7E95AD;
+  --tomo-magic-strong: #4F6276;
+  --tomo-magic-soft: #EEF2F6;
+  --tomo-on-magic: #11133C;
+}
+.dark .magic-cristal {
+  --tomo-magic: #B9C7D6;
+  --tomo-magic-strong: #D5DEE8;
+  --tomo-magic-soft: #22284A;
+  --tomo-on-magic: #11133C;
 }
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -56,6 +209,11 @@
   --color-night: var(--tomo-night);
   --color-on-night: var(--tomo-on-night);
   --color-danger: var(--tomo-danger);
+  --color-magic: var(--tomo-magic);
+  --color-magic-strong: var(--tomo-magic-strong);
+  --color-magic-soft: var(--tomo-magic-soft);
+  --color-on-magic: var(--tomo-on-magic);
+  --color-gold: var(--tomo-gold);
   --font-sans: var(--font-text), system-ui, sans-serif;
   --font-display: var(--font-display-face), var(--font-text), sans-serif;
   --font-jp: var(--font-jp-face), sans-serif;

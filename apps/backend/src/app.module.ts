@@ -7,6 +7,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from '@thallesp/nestjs-better-auth';
 import { LoggerModule } from 'nestjs-pino';
 import { AnimesModule } from './animes/animes.module.js';
+import { GrimoireModule } from './grimoire/grimoire.module.js';
 import { BadgesModule } from './badges/badges.module.js';
 import { OmikujiModule } from './omikuji/omikuji.module.js';
 import { WatchPartiesModule } from './watch-parties/watch-parties.module.js';
@@ -72,6 +73,7 @@ const scheduler: DynamicModule[] = server && env.JOBS_ENABLED ? [ScheduleModule.
     NotificationsModule,
     SocialModule,
     AnimesModule,
+    GrimoireModule,
     GamificationModule,
     UsersModule,
     UploadsModule,

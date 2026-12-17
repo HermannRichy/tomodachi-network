@@ -60,6 +60,12 @@ export default function Anime() {
   if (!a) return <Screen><Empty mood="question" title="Anime introuvable" /></Screen>;
   const w = a.me?.watchlist;
   const ep = Math.max(1, w?.episode ?? 1);
+  const later = async () => {
+    thump();
+    await api.updateEntry(a.id, { status: 'planned' });
+    void qc.invalidateQueries({ queryKey: ['anime', id] });
+    void qc.invalidateQueries({ queryKey: ['watchlist'] });
+  };
   const next = async () => {
     thump();
     await api.nextEpisode(a.id);
@@ -89,7 +95,14 @@ export default function Anime() {
             <T variant="heading" className="mt-1 text-[18px]">{w ? `Épisode ${w.episode}${a.episodes ? ` / ${a.episodes}` : ''}` : 'Pas encore commencé'}</T>
             {w && a.episodes ? <Progress value={w.episode / a.episodes} className="mt-2" /> : null}
           </View>
-          <Button icon="plus" onPress={next}>{w ? 'Épisode vu' : 'Commencer'}</Button>
+          <View className="items-end gap-1.5">
+            <Button icon="plus" onPress={next}>{w ? 'Épisode vu' : 'Commencer'}</Button>
+            {w ? (
+              <Pressable onPress={() => router.push('/grimoire')}><T weight="bold" className="text-caption text-primary-strong">Dans mon grimoire</T></Pressable>
+            ) : (
+              <Pressable onPress={later}><T weight="bold" className="text-caption text-primary-strong">Plus tard : « À voir »</T></Pressable>
+            )}
+          </View>
         </Glass>
         {a.description && <T className="px-1">{a.description}</T>}
         <View className="flex-row flex-wrap gap-2 px-1">

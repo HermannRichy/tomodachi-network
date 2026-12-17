@@ -2,7 +2,7 @@
 import { cx } from './ui';
 
 /** Onglets texte soulignés d'un trait violet. */
-export function Tabs<T extends string>({ items, value, onChange, className }: { items: { id: T; label: string; count?: number }[]; value: T; onChange: (v: T) => void; className?: string }) {
+export function Tabs<T extends string>({ items, value, onChange, className, accent = 'primary' }: { items: { id: T; label: string; count?: number }[]; value: T; onChange: (v: T) => void; className?: string; accent?: 'primary' | 'magic' }) {
   return (
     <div role="tablist" className={cx('no-scrollbar flex items-end gap-[22px] overflow-x-auto', className)}>
       {items.map((t) => {
@@ -17,8 +17,8 @@ export function Tabs<T extends string>({ items, value, onChange, className }: { 
             className={cx('relative min-h-11 pb-2 text-[15px] whitespace-nowrap transition-colors', on ? 'font-bold text-ink' : 'font-semibold text-ink-muted hover:text-ink')}
           >
             {t.label}
-            {t.count != null && <span className="ml-1.5 rounded-pill bg-primary-soft px-1.5 text-[11.5px] font-bold text-primary-strong">{t.count}</span>}
-            {on && <span className="absolute bottom-0 left-1/2 h-[3px] w-[18px] -translate-x-1/2 rounded-sm bg-primary" />}
+            {t.count != null && <span className={cx('ml-1.5 rounded-pill px-1.5 text-[11.5px] font-bold', accent === 'magic' ? 'bg-magic-soft text-magic-strong' : 'bg-primary-soft text-primary-strong')}>{t.count}</span>}
+            {on && <span className={cx('absolute bottom-0 left-1/2 h-[3px] w-[18px] -translate-x-1/2 rounded-sm', accent === 'magic' ? 'bg-magic' : 'bg-primary')} />}
           </button>
         );
       })}

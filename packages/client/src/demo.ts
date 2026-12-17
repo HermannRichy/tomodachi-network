@@ -1,7 +1,7 @@
 // Mode démo : mêmes réponses que l'API, servies depuis @tomodachi/fixtures et modifiées en mémoire
 // (réagir, voter, écrire, récupérer une récompense…) pour que l'app reste vivante sans serveur.
 import * as F from '@tomodachi/fixtures';
-import type { CommentView, MessageView, PostView, ReactionKind } from '@tomodachi/types';
+import type { CommentView, MessageView, PostView, ReactionKind, WatchlistItem, WatchSeal } from '@tomodachi/types';
 import type { TomoApi } from './api';
 import { detectSpoilerEpisode } from './format';
 
@@ -19,6 +19,33 @@ export function createDemoApi(): TomoApi {
   const me = structuredClone(F.me);
   let omikuji = structuredClone(F.omikuji);
   const danmaku = structuredClone(F.danmaku);
+  const watch: WatchlistItem[] = structuredClone(F.watchlist);
+  const allAnimes = Object.values(F.animes);
+  const entry = (id: string) => {
+    let e = watch.find((x) => x.anime.id === id);
+    if (!e) {
+      const anime = allAnimes.find((x) => x.id === id) ?? F.animes.lames;
+      e = { anime, status: 'watching', episode: 0, progress: 0, seals: [], note: null, finishedAt: null, franchiseId: anime.id, prequelId: null, updatedAt: now() };
+      watch.unshift(e);
+    }
+    return e;
+  };
+  const apply = (e: WatchlistItem, input: { status?: WatchlistItem['status']; episode?: number; seals?: WatchSeal[]; note?: string | null }) => {
+    const total = e.anime.episodes;
+    let episode = input.episode ?? e.episode;
+    if (input.status === 'completed' && input.episode === undefined && total) episode = total;
+    if (total) episode = Math.min(total, episode);
+    let status = input.status ?? e.status;
+    if (total && episode >= total && input.status === undefined) status = 'completed';
+    Object.assign(e, {
+      status, episode, progress: total ? episode / total : null, updatedAt: now(),
+      finishedAt: status === 'completed' ? (e.finishedAt ?? now()) : null,
+      ...(input.seals ? { seals: [...new Set(input.seals)] } : {}),
+      ...(input.note !== undefined ? { note: input.note || null } : {}),
+    });
+    return { status: e.status, episode: e.episode, seals: e.seals, note: e.note, finishedAt: e.finishedAt };
+  };
+  const norm = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const find = (id: string) => {
     const p = posts.find((x) => x.id === id);
     if (!p) throw new Error('Cette publication est introuvable.');
@@ -107,7 +134,7 @@ export function createDemoApi(): TomoApi {
     trendingAnimes: () => wait(Object.values(F.animes)),
     anime: async (id) => {
       const a = Object.values(F.animes).find((x) => x.id === id) ?? F.animes.lames;
-      const w = F.watchlist.find((x) => x.anime.id === a.id);
+      const w = watch.find((x) => x.anime.id === a.id);
       return wait({ ...a, description: 'Une lame, une promesse et un pont au crépuscule. Kaito traque le traître qui a brisé son clan.', stats: { fans: 1204, watching: 864 }, me: { favorite: true, watchlist: w ? { status: w.status, episode: w.episode } : null } });
     },
     heat: () => wait(F.heat),
@@ -117,12 +144,50 @@ export function createDemoApi(): TomoApi {
       h.total++;
       return wait(h, 60);
     },
-    watchlist: () => wait(F.watchlist),
+    watchlist: () => wait(watch),
     nextEpisode: async (id) => {
-      const w = F.watchlist.find((x) => x.anime.id === id);
-      if (w) w.episode = Math.min(w.anime.episodes ?? 99, w.episode + 1);
-      return wait({ status: w?.status ?? 'watching', episode: w?.episode ?? 1 });
+      const e = entry(id);
+      const resume = e.status === 'planned' || e.status === 'dropped';
+      return wait(apply(e, { episode: e.episode + 1, ...(resume && !(e.anime.episodes && e.episode + 1 >= e.anime.episodes) ? { status: 'watching' as const } : {}) }), 80);
     },
+    updateEntry: async (id, input) => wait(apply(entry(id), input), 80),
+    removeEntry: async (id) => {
+      const i = watch.findIndex((x) => x.anime.id === id);
+      if (i >= 0) watch.splice(i, 1);
+      return wait({ ok: true });
+    },
+    grimoire: async () => {
+      const count = (st: WatchlistItem['status']) => watch.filter((x) => x.status === st).length;
+      return wait({ grimoire: me.grimoire, counts: { watching: count('watching'), completed: count('completed'), planned: count('planned'), dropped: count('dropped') }, year: F.grimoireYear });
+    },
+    drawGrimoire: async () => {
+      if (!me.grimoire) {
+        const r = Math.random();
+        const magics = ['feu', 'eau', 'vent', 'terre', 'foudre', 'glace', 'lumiere', 'ombre', 'temps', 'reve', 'cosmos', 'cristal'] as const;
+        me.grimoire = { leaves: r < 0.02 ? 5 : r < 0.15 ? 4 : 3, magic: Math.random() < 0.12 ? magics[6 + Math.floor(Math.random() * 6)]! : magics[Math.floor(Math.random() * 6)]!, drawnAt: now() };
+      }
+      return wait(me.grimoire, 400);
+    },
+    importMatch: async (text) => {
+      const lines = [...new Set(text.split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*•·]|\d{1,3}[.)])\s*/, '').trim()).filter((l) => l.length > 1))].slice(0, 60);
+      return wait(lines.map((line) => {
+        const q = norm(line);
+        const found = allAnimes.filter((x) => norm(x.title).includes(q) || q.includes(norm(x.title)));
+        const exact = found.find((x) => norm(x.title) === q);
+        const match = exact ?? found[0] ?? null;
+        return { line, confidence: exact ? 'sure' : match ? 'unsure' : 'none', match, alternatives: found.filter((x) => x !== match).slice(0, 3), owned: !!match && watch.some((x) => x.anime.id === match.id) } as const;
+      }), 500);
+    },
+    importAnimes: async (items) => {
+      let added = 0;
+      for (const it of items) {
+        if (watch.some((x) => x.anime.id === it.animeId)) continue;
+        apply(entry(it.animeId), { status: it.status, episode: it.episode });
+        added++;
+      }
+      return wait({ added, skipped: items.length - added });
+    },
+    searchAnimes: async (text) => wait(allAnimes.filter((x) => norm(x.title).includes(norm(text)))),
     conversations: () => wait(conversations),
     conversation: async (id) => {
       const c = conversations.find((x) => x.id === id) ?? conversations[1]!;

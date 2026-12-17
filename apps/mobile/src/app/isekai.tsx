@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeInRight, useAnimatedStyle, useSharedValue, withRepeat, withTiming, ZoomIn, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DrawCeremony } from '@/components/grimoire';
 import { Icon } from '@/components/icon';
 import { Avatar, Blobs, Button, cx, Img, JpMark, Kami, Slime, T } from '@/components/ui';
 import { success, tap } from '@/lib/haptics';
@@ -25,7 +26,7 @@ function Portal() {
   );
 }
 
-/** Onboarding « isekai » : invoqué dans un autre monde, en trois chapitres. */
+/** Onboarding « isekai » : invoqué dans un autre monde, en quatre chapitres (le dernier : le tirage du grimoire). */
 export default function Isekai() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -43,7 +44,7 @@ export default function Isekai() {
     try {
       await api.onboarding({ playerClass: cls!, animeIds: picked, followUserIds: follow });
       success();
-      router.replace('/feed');
+      setStep(3);
     } finally {
       setBusy(false);
     }
@@ -52,8 +53,8 @@ export default function Isekai() {
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 20 }}>
       <Blobs variant={1} />
-      <JpMark text={['異世界', 'アニメ', 'なかま'][step]!} />
-      <View className="flex-row gap-2 px-6">{[0, 1, 2].map((i) => <View key={i} className={cx('h-1.5 flex-1 rounded-full', i <= step ? 'bg-primary' : 'bg-lilac')} />)}</View>
+      <JpMark text={['異世界', 'アニメ', 'なかま', '魔導書'][step]!} />
+      <View className="flex-row gap-2 px-6">{[0, 1, 2, 3].map((i) => <View key={i} className={cx('h-1.5 flex-1 rounded-full', i <= step ? 'bg-primary' : 'bg-lilac')} />)}</View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 16 }}>
         {step === 0 && (
           <Animated.View key="s0" entering={FadeInRight}>
@@ -82,7 +83,7 @@ export default function Isekai() {
         )}
         {step === 1 && (
           <Animated.View key="s1" entering={FadeInRight}>
-            <T variant="overline" className="mt-8 text-primary-strong">Chapitre 2 · Ton grimoire</T>
+            <T variant="overline" className="mt-8 text-primary-strong">Chapitre 2 · Tes animes</T>
             <T variant="title" className="mt-1.5">Quels animes t’ont marqué ?</T>
             <T variant="body-sm" className="mt-1.5 text-ink-muted">Choisis-en au moins 3. Ils remplissent ton fil et ton radar nakama.</T>
             <View className="mt-5 flex-row flex-wrap gap-2">
@@ -98,6 +99,12 @@ export default function Isekai() {
                 );
               })}
             </View>
+          </Animated.View>
+        )}
+        {step === 3 && (
+          <Animated.View key="s3" entering={FadeInRight}>
+            <T variant="overline" className="mt-8 text-center text-primary-strong">Chapitre 4 · Le grimoire</T>
+            <DrawCeremony doneLabel="Entrer dans le monde" onDone={() => router.replace('/feed')} />
           </Animated.View>
         )}
         {step === 2 && (
@@ -121,10 +128,10 @@ export default function Isekai() {
         )}
       </ScrollView>
       <View className="flex-row gap-2.5 px-6">
-        {step > 0 && <Button size="lg" variant="glass" onPress={() => setStep(step - 1)}>Retour</Button>}
+        {step > 0 && step < 3 && <Button size="lg" variant="glass" onPress={() => setStep(step - 1)}>Retour</Button>}
         {step === 0 && <Button size="lg" className="flex-1" disabled={!cls} onPress={() => setStep(1)}>{cls ? `Devenir ${classLabel[cls]}` : 'Choisis une classe'}</Button>}
         {step === 1 && <Button size="lg" className="flex-1" disabled={picked.length < 3} onPress={() => setStep(2)}>{picked.length < 3 ? `Encore ${3 - picked.length}` : 'Continuer'}</Button>}
-        {step === 2 && <Button size="lg" className="flex-1" loading={busy} onPress={finish}>Entrer dans le monde</Button>}
+        {step === 2 && <Button size="lg" className="flex-1" loading={busy} onPress={finish}>Continuer</Button>}
       </View>
     </View>
   );

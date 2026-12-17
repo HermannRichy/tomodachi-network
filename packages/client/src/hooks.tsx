@@ -1,7 +1,7 @@
 // Hooks React Query partagés. L'app fournit l'API (vraie ou démo) via <TomoProvider>.
 import { QueryClient, QueryClientProvider, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import type { PostView, ReactionKind } from '@tomodachi/types';
+import type { MeView, PostView, ReactionKind, WatchlistItem } from '@tomodachi/types';
 import type { FeedFilter, TomoApi } from './api';
 
 const ApiContext = createContext<TomoApi | null>(null);
@@ -64,6 +64,7 @@ export const useTrendingAnimes = () => { const api = useApi(); return useQuery({
 export const useAnime = (id: string) => { const api = useApi(); return useQuery({ queryKey: ['anime', id], queryFn: () => api.anime(id) }); };
 export const useHeat = (id: string, ep: number) => { const api = useApi(); return useQuery({ queryKey: ['heat', id, ep], queryFn: () => api.heat(id, ep) }); };
 export const useWatchlist = () => { const api = useApi(); return useQuery({ queryKey: ['watchlist'], queryFn: () => api.watchlist() }); };
+export const useGrimoire = () => { const api = useApi(); return useQuery({ queryKey: ['grimoire'], queryFn: () => api.grimoire() }); };
 export const useWatchParty = (id: string) => { const api = useApi(); return useQuery({ queryKey: ['party', id], queryFn: () => api.watchParty(id) }); };
 export const useWatchParties = () => { const api = useApi(); return useQuery({ queryKey: ['parties'], queryFn: () => api.watchParties() }); };
 export const useDanmaku = (id: string) => { const api = useApi(); return useQuery({ queryKey: ['danmaku', id], queryFn: () => api.danmaku(id) }); };
@@ -179,4 +180,98 @@ export function useAddMoment(animeId: string, episode: number) {
   const api = useApi();
   const qc = useQueryClient();
   return useMutation({ mutationFn: (at: number) => api.addMoment(animeId, episode, at), onSuccess: (h) => qc.setQueryData(['heat', animeId, episode], h) });
+}
+
+/** Grimoire : changer un anime (épisode, statut, sceaux, note) avec mise à jour immédiate de la liste. */
+export function useUpdateEntry() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: Parameters<TomoApi['updateEntry']>[1] }) => api.updateEntry(id, input),
+    onMutate: ({ id, input }) => {
+      qc.setQueryData<WatchlistItem[]>(['watchlist'], (list) =>
+        list?.map((w) => {
+          if (w.anime.id !== id) return w;
+          const episode = input.episode ?? w.episode;
+          return { ...w, ...input, episode, progress: w.anime.episodes ? Math.min(1, episode / w.anime.episodes) : null } as WatchlistItem;
+        }),
+      );
+    },
+    onSettled: (_r, _e, { id }) => {
+      void qc.invalidateQueries({ queryKey: ['watchlist'] });
+      void qc.invalidateQueries({ queryKey: ['grimoire'] });
+      void qc.invalidateQueries({ queryKey: ['anime', id] });
+    },
+  });
+}
+
+/** « +1 épisode » : la jauge avance tout de suite ; au dernier épisode l'anime passe dans « Vus ». */
+export function useNextEpisode() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.nextEpisode(id),
+    onMutate: (id) => {
+      qc.setQueryData<WatchlistItem[]>(['watchlist'], (list) =>
+        list?.map((w) => {
+          if (w.anime.id !== id) return w;
+          const episode = w.anime.episodes ? Math.min(w.anime.episodes, w.episode + 1) : w.episode + 1;
+          return { ...w, episode, progress: w.anime.episodes ? episode / w.anime.episodes : null };
+        }),
+      );
+    },
+    onSettled: (_r, _e, id) => {
+      void qc.invalidateQueries({ queryKey: ['watchlist'] });
+      void qc.invalidateQueries({ queryKey: ['grimoire'] });
+      void qc.invalidateQueries({ queryKey: ['anime', id] });
+    },
+  });
+}
+
+export function useDrawGrimoire() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.drawGrimoire(),
+    onSuccess: (g) => {
+      qc.setQueryData<MeView>(keys.me, (me) => (me ? { ...me, grimoire: g } : me));
+      void qc.invalidateQueries({ queryKey: ['grimoire'] });
+    },
+  });
+}
+
+export function useImportAnimes() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (items: Parameters<TomoApi['importAnimes']>[0]) => api.importAnimes(items),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['watchlist'] });
+      void qc.invalidateQueries({ queryKey: ['grimoire'] });
+    },
+  });
+}
+
+/** Regroupe les saisons d'une même série, dans l'ordre (saison précédente d'abord). */
+export function groupSeasons(items: WatchlistItem[]): WatchlistItem[][] {
+  const groups = new Map<string, WatchlistItem[]>();
+  for (const w of items) {
+    const g = groups.get(w.franchiseId);
+    if (g) g.push(w);
+    else groups.set(w.franchiseId, [w]);
+  }
+  return [...groups.values()].map((g) => {
+    if (g.length < 2) return g;
+    const ids = new Set(g.map((w) => w.anime.id));
+    const depth = (w: WatchlistItem): number => {
+      let d = 0;
+      let cur: WatchlistItem | undefined = w;
+      while (cur?.prequelId && ids.has(cur.prequelId) && d < 12) {
+        d++;
+        cur = g.find((x) => x.anime.id === cur!.prequelId);
+      }
+      return d;
+    };
+    return [...g].sort((a, b) => depth(a) - depth(b));
+  });
 }

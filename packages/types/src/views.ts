@@ -1,6 +1,7 @@
 // Formes des réponses de l'API, partagées par le web, le mobile et les données de démo.
 import type { ReactionKind } from './post.js';
 import type { Page } from './api.js';
+import type { GrimoireCover, WatchSeal } from './grimoire.js';
 export type { Page };
 
 export type PlayerClassId = 'stratege' | 'mage' | 'guerrier' | 'barde';
@@ -95,6 +96,8 @@ export interface MeView extends UserCard {
   senpai: UserCard | null;
   unreadNotifications: number;
   card: PlayerCard;
+  /** Trèfle et magie tirés à l'inscription (null tant que le tirage n'a pas eu lieu). */
+  grimoire: GrimoireCover | null;
   createdAt: string;
 }
 
@@ -111,6 +114,7 @@ export interface ProfileView extends UserCard {
   senpai: UserCard | null;
   card: PlayerCard;
   badges: BadgeView[];
+  grimoire: GrimoireCover | null;
   createdAt: string;
 }
 
@@ -269,6 +273,13 @@ export interface WatchlistItem {
   status: 'watching' | 'completed' | 'planned' | 'dropped';
   episode: number;
   progress: number | null;
+  seals: WatchSeal[];
+  note: string | null;
+  finishedAt: string | null;
+  /** Première saison connue de la même série : les saisons d'une série partagent cet identifiant. */
+  franchiseId: string;
+  /** Saison précédente, si elle est connue. */
+  prequelId: string | null;
   updatedAt: string;
 }
 

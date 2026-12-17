@@ -29,6 +29,27 @@ export const badges: Record<string, number> = {
   torii: require('../../assets/images/badges/torii.webp'),
 };
 
+/** Grimoire : couverture, trèfles (silhouette à teinter + relief), sceaux. */
+export const grimoireArt = {
+  couverture: require('../../assets/images/grimoire/couverture.webp'),
+  forme: {
+    3: require('../../assets/images/grimoire/trefle-3-forme.webp'),
+    4: require('../../assets/images/grimoire/trefle-4-forme.webp'),
+    5: require('../../assets/images/grimoire/trefle-5-forme.webp'),
+  },
+  relief: {
+    3: require('../../assets/images/grimoire/trefle-3-relief.webp'),
+    4: require('../../assets/images/grimoire/trefle-4-relief.webp'),
+    5: require('../../assets/images/grimoire/trefle-5-relief.webp'),
+  },
+  sceau: {
+    pepite: require('../../assets/images/grimoire/sceau-pepite.webp'),
+    poignant: require('../../assets/images/grimoire/sceau-poignant.webp'),
+    fou_rire: require('../../assets/images/grimoire/sceau-fou_rire.webp'),
+    chill: require('../../assets/images/grimoire/sceau-chill.webp'),
+  },
+} as const;
+
 /** « asset:fuji » → photo embarquée ; une adresse http reste telle quelle. */
 export function src(url: string | null | undefined): ImageSource | number | undefined {
   if (!url) return undefined;

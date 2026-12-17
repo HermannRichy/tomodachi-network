@@ -5,10 +5,11 @@ import { playerClasses } from '@tomodachi/fixtures';
 import { classLabel, useApi, useSuggestions, useTrendingAnimes } from '@tomodachi/client';
 import type { PlayerClassId } from '@tomodachi/types';
 import { Icon } from '@/components/icon';
+import { DrawCeremony } from '@/components/grimoire';
 import { Avatar, Button, cx, Img, Kami } from '@/components/ui';
 import { buzz } from '@/lib/haptics';
 
-/** Onboarding « isekai » : Kami-sama t'invoque dans un autre monde, en trois étapes. */
+/** Onboarding « isekai » : Kami-sama t'invoque dans un autre monde, en quatre chapitres (le dernier : le tirage du grimoire). */
 export default function IsekaiPage() {
   const router = useRouter();
   const api = useApi();
@@ -25,17 +26,17 @@ export default function IsekaiPage() {
     try {
       await api.onboarding({ playerClass: cls!, animeIds: picked, followUserIds: follow });
       buzz([20, 50, 30]);
-      router.push('/feed');
+      setStep(3);
     } finally {
       setBusy(false);
     }
   };
-  const steps = ['異世界', 'アニメ', 'なかま'];
+  const steps = ['異世界', 'アニメ', 'なかま', '魔導書'];
   return (
     <div className="flex min-h-dvh flex-col pb-[max(env(safe-area-inset-bottom),24px)]">
       <span aria-hidden className="jp-vertical fixed top-28 right-1 text-[10.5px] text-primary-strong opacity-75">{steps[step]}</span>
       <div className="flex items-center gap-2 px-6 pt-[max(env(safe-area-inset-top),24px)]">
-        {[0, 1, 2].map((i) => <span key={i} className={cx('h-1.5 flex-1 rounded-full transition-colors', i <= step ? 'bg-primary' : 'bg-lilac')} />)}
+        {[0, 1, 2, 3].map((i) => <span key={i} className={cx('h-1.5 flex-1 rounded-full transition-colors', i <= step ? 'bg-primary' : 'bg-lilac')} />)}
       </div>
 
       {step === 0 && (
@@ -65,7 +66,7 @@ export default function IsekaiPage() {
 
       {step === 1 && (
         <div key="s1" className="animate-enter flex flex-1 flex-col px-6">
-          <p className="mt-8 text-overline tracking-[.12em] text-primary-strong uppercase">Chapitre 2 · Ton grimoire</p>
+          <p className="mt-8 text-overline tracking-[.12em] text-primary-strong uppercase">Chapitre 2 · Tes animes</p>
           <h1 className="font-display mt-1.5 text-[24px] leading-tight font-semibold">Quels animes t’ont marqué ?</h1>
           <p className="mt-1.5 text-body-sm text-ink-muted">Choisis-en au moins 3. Ils remplissent ton fil et ton radar nakama.</p>
           <div className="mt-5 grid grid-cols-3 gap-2">
@@ -107,8 +108,15 @@ export default function IsekaiPage() {
           </ul>
           <div className="mt-auto flex gap-2.5 pt-6">
             <Button size="lg" variant="glass" onClick={() => setStep(1)}>Retour</Button>
-            <Button size="lg" className="flex-1" onClick={finish} disabled={busy}>{busy ? 'Invocation…' : 'Entrer dans le monde'}</Button>
+            <Button size="lg" className="flex-1" onClick={finish} disabled={busy}>{busy ? 'Invocation…' : 'Continuer'}</Button>
           </div>
+        </div>
+      )}
+
+      {step === 3 && (
+        <div key="s3" className="animate-enter flex flex-1 flex-col px-6">
+          <p className="mt-8 text-center text-overline tracking-[.12em] text-primary-strong uppercase">Chapitre 4 · Le grimoire</p>
+          <DrawCeremony doneLabel="Entrer dans le monde" onDone={() => router.push('/feed')} />
         </div>
       )}
     </div>

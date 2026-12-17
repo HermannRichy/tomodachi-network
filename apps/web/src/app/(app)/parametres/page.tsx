@@ -27,14 +27,14 @@ export default function SettingsPage() {
         </Card>
         <Overline className="px-1">Contenu</Overline>
         <Card className="divide-y divide-line overflow-hidden">
-          <Row icon="eye-slash" title="Masquer les spoilers" sub="Selon ta progression dans la watchlist" right={<Toggle checked={!!m?.hideSpoilers} onChange={(v) => update.mutate({ hideSpoilers: v })} label="Masquer les spoilers" />} />
+          <Row icon="eye-slash" title="Masquer les spoilers" sub="Selon ta progression dans ton grimoire" right={<Toggle checked={!!m?.hideSpoilers} onChange={(v) => update.mutate({ hideSpoilers: v })} label="Masquer les spoilers" />} />
           <Row icon="bell-simple" title="Notifications push" right={<Toggle checked={!!m?.pushEnabled} onChange={(v) => update.mutate({ pushEnabled: v })} label="Notifications push" />} />
           <Row icon="lock" title="Profil privé" sub="Seuls tes nakama voient tes publications" right={<Toggle checked={!!m?.isPrivate} onChange={(v) => update.mutate({ isPrivate: v })} label="Profil privé" />} />
         </Card>
         <Overline className="px-1">Compte</Overline>
         <Card className="divide-y divide-line overflow-hidden">
           <Row icon="pencil-simple" title="Modifier le profil" href="/modifier-profil" />
-          <Row icon="television" title="Ma watchlist" href="/watchlist" />
+          <Row icon="scroll" title="Mon grimoire" href="/grimoire" />
           <Row icon="handshake" title="Senpai et kohai" href="/senpai" />
           <Row icon="storefront" title="Boutique" sub={m ? `${m.coins} pièces` : undefined} href="/boutique" />
           <Row icon="shield-check" title="Double authentification" sub={m?.twoFactorEnabled ? 'Activée' : 'Désactivée'} href="/deux-facteurs" />

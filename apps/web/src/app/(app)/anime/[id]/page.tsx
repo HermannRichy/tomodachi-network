@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { use, useState } from 'react';
 import { compact, timecode, useAddMoment, useAnime, useApi, useHeat } from '@tomodachi/client';
 import { useQueryClient } from '@tanstack/react-query';
@@ -70,6 +71,7 @@ export default function AnimePage({ params }: PageProps<'/anime/[id]'>) {
   if (!a) return <Empty mood="question" title="Anime introuvable" />;
   const w = a.me?.watchlist;
   const ep = Math.max(1, w?.episode ?? 1);
+  const later = async () => { buzz(10); await api.updateEntry(a.id, { status: 'planned' }); void qc.invalidateQueries({ queryKey: ['anime', id] }); void qc.invalidateQueries({ queryKey: ['watchlist'] }); };
   const next = async () => { buzz(12); await api.nextEpisode(a.id); void qc.invalidateQueries({ queryKey: ['anime', id] }); void qc.invalidateQueries({ queryKey: ['watchlist'] }); };
   return (
     <>
@@ -94,7 +96,14 @@ export default function AnimePage({ params }: PageProps<'/anime/[id]'>) {
             <p className="font-display mt-1 text-[18px] font-semibold">{w ? `Épisode ${w.episode}${a.episodes ? ` / ${a.episodes}` : ''}` : 'Pas encore commencé'}</p>
             {w && a.episodes && <Progress value={w.episode / a.episodes} className="mt-2" />}
           </div>
-          <Button icon="plus" onClick={next}>{w ? 'Épisode vu' : 'Commencer'}</Button>
+          <div className="flex flex-col items-end gap-1.5">
+            <Button icon="plus" onClick={next}>{w ? 'Épisode vu' : 'Commencer'}</Button>
+            {w ? (
+              <Link href="/grimoire" className="text-caption font-bold text-primary-strong">Dans mon grimoire</Link>
+            ) : (
+              <button type="button" onClick={later} className="text-caption font-bold text-primary-strong">Plus tard : « À voir »</button>
+            )}
+          </div>
         </Card>
         {a.description && <p className="px-1 text-body">{a.description}</p>}
         <div className="flex gap-2 px-1">

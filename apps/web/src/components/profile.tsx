@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { classLabel, rarityLabel, useApi, useFollow, useProfile, useUserPosts } from '@tomodachi/client';
 import { useRouter } from 'next/navigation';
 import { Holo, Lens } from './glass';
+import { MagicChip } from './grimoire';
 import { Icon } from './icon';
 import { PostCard } from './post';
 import { Tabs } from './tabs';
@@ -58,6 +59,7 @@ export function Profile({ username, mine = false }: { username: string; mine?: b
                 </h1>
                 <p className="mt-0.5 text-[13px] font-medium opacity-70">@{p.username}{p.city ? ` · ${p.city}` : ''}</p>
                 <p className="mt-2 text-[13px] font-bold text-[#6A2EE6] dark:text-[#B79CFF]">{classLabel[p.playerClass]} · Niv {p.level}</p>
+                {p.grimoire && (mine ? <Link href="/grimoire" aria-label="Ouvrir mon grimoire"><MagicChip grimoire={p.grimoire} className="mt-1.5" /></Link> : <MagicChip grimoire={p.grimoire} className="mt-1.5" />)}
               </div>
             </div>
             <div className="mt-4 flex items-center border-t border-[rgba(17,19,60,.08)] pt-3.5 dark:border-white/10">

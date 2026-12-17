@@ -1,7 +1,7 @@
 // Le contrat entre les apps et l'API. Deux implémentations : HTTP (vraie API) et démo (données locales).
 import type {
   AnimeDetail, AnimeView, BadgeView, CommentView, ConversationSummary, CreatePostInput, DanmakuView, EpisodeHeat,
-  GuildDetail, GuildMemberView, MeView, MessageView, NotificationView, OmikujiView, Page, PostView, ProfileView,
+  GrimoireCover, GrimoireView, GuildDetail, GuildMemberView, ImportMatch, MeView, WatchSeal, MessageView, NotificationView, OmikujiView, Page, PostView, ProfileView,
   RadarEntry, ReactionKind, SeasonView, TrendView, UpdateMeInput, UserCard, VersusView, WatchlistItem, WatchPartyView,
 } from '@tomodachi/types';
 
@@ -41,7 +41,15 @@ export interface TomoApi {
   heat(id: string, episode: number): Promise<EpisodeHeat>;
   addMoment(id: string, episode: number, atSeconds: number, kind?: ReactionKind): Promise<EpisodeHeat>;
   watchlist(): Promise<WatchlistItem[]>;
-  nextEpisode(id: string): Promise<{ status: string; episode: number }>;
+  nextEpisode(id: string): Promise<WatchEntryState>;
+  /** Grimoire : statut, épisode, sceaux, note d'un anime (l'ajoute s'il n'y est pas). */
+  updateEntry(id: string, input: { status?: WatchlistItem['status']; episode?: number; seals?: WatchSeal[]; note?: string | null }): Promise<WatchEntryState>;
+  removeEntry(id: string): Promise<{ ok: boolean }>;
+  grimoire(): Promise<GrimoireView>;
+  drawGrimoire(): Promise<GrimoireCover>;
+  importMatch(text: string): Promise<ImportMatch[]>;
+  importAnimes(items: { animeId: string; status: WatchlistItem['status']; episode?: number }[]): Promise<{ added: number; skipped: number }>;
+  searchAnimes(q: string): Promise<AnimeView[]>;
   conversations(): Promise<ConversationSummary[]>;
   conversation(id: string): Promise<{ id: string; type: 'direct' | 'guild'; guild: ConversationSummary['guild']; user: ConversationSummary['user']; blocked: boolean }>;
   messages(id: string, cursor?: string): Promise<Page<MessageView>>;
@@ -80,6 +88,14 @@ export interface TomoApi {
     fields?: Record<string, string>;
   }>;
   confirmUpload(mediaId: string): Promise<{ id: string; url: string | null }>;
+}
+
+export interface WatchEntryState {
+  status: WatchlistItem['status'];
+  episode: number;
+  seals?: WatchSeal[];
+  note?: string | null;
+  finishedAt?: string | null;
 }
 
 export class ApiError extends Error {
@@ -153,6 +169,13 @@ export function createHttpApi(config: HttpConfig): TomoApi {
     addMoment: (id, ep, atSeconds, kind = 'sugoi') => post(`/animes/${id}/episodes/${ep}/moments`, { atSeconds, kind }),
     watchlist: () => get('/me/watchlist'),
     nextEpisode: (id) => post(`/animes/${id}/watchlist/next`),
+    updateEntry: (id, input) => call('PUT', `/animes/${id}/watchlist`, input),
+    removeEntry: (id) => call('DELETE', `/animes/${id}/watchlist`),
+    grimoire: () => get('/me/grimoire'),
+    drawGrimoire: () => post('/me/grimoire/draw'),
+    importMatch: (text) => post('/me/grimoire/import/match', { text }),
+    importAnimes: (items) => post('/me/grimoire/import', { items }),
+    searchAnimes: (text) => get(`/animes/search${q({ q: text })}`),
     conversations: () => get('/conversations'),
     conversation: (id) => get(`/conversations/${id}`),
     messages: (id, cursor) => get(`/conversations/${id}/messages${q({ cursor })}`),

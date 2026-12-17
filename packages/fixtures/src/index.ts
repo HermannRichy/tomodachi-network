@@ -4,7 +4,7 @@
 import type {
   AnimeView, BadgeView, ChallengeView, CommentView, ConversationSummary, DanmakuView, EpisodeHeat, GuildDetail,
   GuildMemberView, MeView, MessageView, NotificationView, OmikujiView, PostView, ProfileView, RadarEntry,
-  SeasonView, TrendView, UserCard, WatchPartyView, WatchlistItem,
+  SeasonView, TrendView, UserCard, WatchPartyView, WatchlistItem, GrimoireCover, GrimoireYear,
 } from '@tomodachi/types';
 
 export const demoPhotos = ['aiko', 'kenji', 'kofi', 'mika', 'moi', 'ren', 'sora', 'yuna', 'chateau', 'crepuscule', 'fuji', 'neon', 'rue', 'torii', 'tour', 'village'] as const;
@@ -41,7 +41,21 @@ export const animes = {
   ronin: anime('demo-le-dernier-ronin', 'Le Dernier Ronin', 'rue', 13, ['Action', 'Historique']),
   fuji: anime('demo-sommet-fuji', 'Au sommet du Fuji', 'fuji', 12, ['Slice of life', 'Aventure']),
   isekai: anime('demo-isekai-boulanger', 'Isekai Boulanger', 'crepuscule', 12, ['Isekai', 'Comédie']),
+  lames2: anime('demo-lames-du-crepuscule-2', 'Lames du crépuscule · Saison 2', 'chateau', 12, ['Action', 'Fantasy']),
+  hoshizora: anime('demo-academie-hoshizora', 'Académie Hoshizora', 'tour', 12, ['Comédie', 'École'], 2025),
 } satisfies Record<string, AnimeView>;
+
+/** Grimoires de démo : trèfle et magie de chaque membre. */
+const grimoireOf: Record<string, GrimoireCover> = {
+  shin: { leaves: 4, magic: 'foudre', drawnAt: ago(60 * 24 * 90) },
+  aiko_art: { leaves: 4, magic: 'reve', drawnAt: ago(60 * 24 * 120) },
+  ren_sensei: { leaves: 3, magic: 'vent', drawnAt: ago(60 * 24 * 200) },
+  kenji: { leaves: 3, magic: 'feu', drawnAt: ago(60 * 24 * 160) },
+  yuna: { leaves: 3, magic: 'eau', drawnAt: ago(60 * 24 * 60) },
+  sora: { leaves: 5, magic: 'cosmos', drawnAt: ago(60 * 24 * 300) },
+  mika: { leaves: 3, magic: 'glace', drawnAt: ago(60 * 24 * 3) },
+  kofi: { leaves: 3, magic: 'terre', drawnAt: ago(60 * 24 * 100) },
+};
 
 export const me: MeView = {
   ...users.shin,
@@ -50,7 +64,7 @@ export const me: MeView = {
   levelProgress: { level: 13, exp: 7840, current: 40, needed: 1300, nextLevelAt: 9100 },
   stats: { posts: 36, followers: 248, following: 180, kohai: 0 },
   favorites: [animes.lames, animes.kyoto, animes.mecha], senpai: users.ren, unreadNotifications: 5,
-  card: { rarity: 'rare', number: '1024' }, createdAt: ago(60 * 24 * 90),
+  card: { rarity: 'rare', number: '1024' }, grimoire: grimoireOf.shin!, createdAt: ago(60 * 24 * 90),
 };
 
 const R = (sugoi: number, kawaii = 0, nani = 0, bof = 0) => ({ sugoi, kawaii, nani, bof });
@@ -114,7 +128,7 @@ export const profiles: Record<string, ProfileView> = Object.fromEntries(
     canSeeContent: true, online: !!x.online, stats: { posts: 48, followers: 312, following: 120, kohai: x.username === 'ren_sensei' ? 2 : 0 },
     favorites: [animes.lames, animes.ronin, animes.mecha], affinity: { score: 87, common: [animes.lames, animes.mecha] }, senpai: null,
     card: { rarity: x.level >= 20 ? 'epique' : x.level >= 10 ? 'rare' : x.level >= 5 ? 'commune' : 'recrue', number: String(1000 + x.level * 37).slice(-4) },
-    badges: [], createdAt: ago(60 * 24 * 200),
+    badges: [], grimoire: grimoireOf[x.username] ?? null, createdAt: ago(60 * 24 * 200),
   } satisfies ProfileView]),
 );
 
@@ -182,12 +196,24 @@ export const season: SeasonView = {
   completed: 2, guild: { id: sakura.id, name: sakura.name, slug: sakura.slug, rank: 2, seasonPoints: 2340, myPoints: 410, totalGuilds: 14 },
 };
 
+const w = (anime: AnimeView, status: WatchlistItem['status'], episode: number, minutes: number, extra: Partial<WatchlistItem> = {}): WatchlistItem => ({
+  anime, status, episode, progress: anime.episodes ? Math.min(1, episode / anime.episodes) : null, seals: [], note: null,
+  finishedAt: status === 'completed' ? ago(minutes) : null, franchiseId: anime.id, prequelId: null, updatedAt: ago(minutes), ...extra,
+});
 export const watchlist: WatchlistItem[] = [
-  { anime: animes.lames, status: 'watching', episode: 8, progress: 8 / 24, updatedAt: ago(60) },
-  { anime: animes.kyoto, status: 'watching', episode: 3, progress: 3 / 24, updatedAt: ago(60 * 30) },
-  { anime: animes.ronin, status: 'completed', episode: 13, progress: 1, updatedAt: ago(60 * 24 * 7) },
-  { anime: animes.isekai, status: 'planned', episode: 0, progress: 0, updatedAt: ago(60 * 24 * 9) },
+  w(animes.lames2, 'watching', 5, 60, { franchiseId: animes.lames.id, prequelId: animes.lames.id }),
+  w(animes.kyoto, 'watching', 3, 60 * 30),
+  w(animes.mecha, 'watching', 19, 60 * 50, { seals: ['pepite'] }),
+  w(animes.lames, 'completed', 24, 60 * 24 * 20, { seals: ['pepite', 'poignant'], note: 'Le duel sur le pont, épisode 12. Rien à ajouter.' }),
+  w(animes.ronin, 'completed', 13, 60 * 24 * 7, { seals: ['poignant'] }),
+  w(animes.hoshizora, 'completed', 12, 60 * 24 * 40, { seals: ['fou_rire', 'chill'] }),
+  w(animes.isekai, 'planned', 0, 60 * 24 * 9),
+  w(animes.fuji, 'dropped', 4, 60 * 24 * 30, { seals: ['chill'] }),
 ];
+
+export const grimoireYear: GrimoireYear = {
+  year: new Date().getFullYear(), episodes: 412, completed: 23, activeWeeks: 41, seals: { pepite: 9, poignant: 4, fou_rire: 6, chill: 5 },
+};
 
 export const heat: EpisodeHeat = {
   animeId: animes.lames.id, episode: 8, duration: 1440,

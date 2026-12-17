@@ -19,6 +19,11 @@
     --tomo-night: 17 19 60;
     --tomo-on-night: 255 255 255;
     --tomo-danger: 217 61 92;
+    --tomo-gold: 201 162 75;
+    --tomo-magic: 132 67 255;
+    --tomo-magic-strong: 106 46 230;
+    --tomo-magic-soft: 239 234 255;
+    --tomo-on-magic: 255 255 255;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -35,6 +40,11 @@
       --tomo-night: 28 31 82;
       --tomo-on-night: 255 255 255;
       --tomo-danger: 255 122 147;
+      --tomo-gold: 226 194 122;
+      --tomo-magic: 154 102 255;
+      --tomo-magic-strong: 183 156 255;
+      --tomo-magic-soft: 35 31 92;
+      --tomo-on-magic: 255 255 255;
     }
   }
 }

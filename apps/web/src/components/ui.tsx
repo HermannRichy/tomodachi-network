@@ -12,7 +12,7 @@ const twMerge = extendTailwindMerge({
   extend: {
     theme: {
       text: ['display', 'title', 'heading', 'body', 'body-sm', 'label', 'caption', 'overline'],
-      color: ['background', 'surface', 'lilac', 'primary', 'primary-strong', 'primary-soft', 'on-primary', 'ink', 'ink-muted', 'line', 'night', 'on-night', 'danger', 'glass', 'glass-border'],
+      color: ['background', 'surface', 'lilac', 'primary', 'primary-strong', 'primary-soft', 'on-primary', 'ink', 'ink-muted', 'line', 'night', 'on-night', 'danger', 'glass', 'glass-border', 'magic', 'magic-strong', 'magic-soft', 'on-magic', 'gold'],
       radius: ['sm', 'md', 'lg', 'xl', '2xl', 'pill'],
     },
   },

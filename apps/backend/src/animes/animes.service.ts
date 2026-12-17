@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Events, type EpisodeWatchedEvent } from '../common/events.js';
-import type { Anime, WatchStatus } from '../generated/prisma/client.js';
+import type { Anime, WatchSeal, WatchStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RedisService } from '../redis/redis.service.js';
 import { AnimeProvider, type AnimeData } from './anime.provider.js';
@@ -24,6 +24,11 @@ export function toAnime(a: Anime) {
   };
 }
 
+/** Fiche AniList → vue de l'API (sans les champs internes). */
+export function fromData({ description: _d, altTitles: _t, prequelId: _p, ...r }: AnimeData) {
+  return { ...r, nextEpisodeAt: r.nextEpisodeAt ? new Date(r.nextEpisodeAt).toISOString() : null };
+}
+
 /** Catalogue d'animes (copie locale des fiches AniList) et liste de visionnage. */
 @Injectable()
 export class AnimesService {
@@ -35,7 +40,7 @@ export class AnimesService {
   ) {}
 
   private save(d: AnimeData) {
-    const { description: _d, ...data } = d;
+    const { description: _d, altTitles: _t, ...data } = d;
     return this.prisma.anime.upsert({
       where: { id: d.id },
       create: { ...data, fetchedAt: new Date() },
@@ -65,7 +70,7 @@ export class AnimesService {
       where: { title: { contains: q, mode: 'insensitive' }, id: { notIn: results.map((r) => r.id) } },
       take: 5,
     });
-    return [...local.map(toAnime), ...results.map(({ description: _d, ...r }) => ({ ...r, nextEpisodeAt: r.nextEpisodeAt ? new Date(r.nextEpisodeAt).toISOString() : null }))];
+    return [...local.map(toAnime), ...results.map(fromData)];
   }
 
   async trending() {
@@ -76,7 +81,7 @@ export class AnimesService {
         return [];
       }
     });
-    if (list.length) return list.map(({ description: _d, ...r }) => ({ ...r, nextEpisodeAt: r.nextEpisodeAt ? new Date(r.nextEpisodeAt).toISOString() : null }));
+    if (list.length) return list.map(fromData);
     const local = await this.prisma.anime.findMany({ orderBy: { favorites: { _count: 'desc' } }, take: 20 });
     return local.map(toAnime);
   }
@@ -116,37 +121,81 @@ export class AnimesService {
       include: { anime: true },
       orderBy: { updatedAt: 'desc' },
     });
+    const franchise = await this.franchises(rows.map((r) => r.anime));
     return rows.map((r) => ({
       anime: toAnime(r.anime),
       status: r.status,
       episode: r.episode,
       progress: r.anime.episodes ? Math.min(1, r.episode / r.anime.episodes) : null,
+      seals: r.seals,
+      note: r.note,
+      finishedAt: r.finishedAt?.toISOString() ?? null,
+      franchiseId: franchise(r.anime.id),
+      prequelId: r.anime.prequelId,
       updatedAt: r.updatedAt.toISOString(),
     }));
   }
 
-  async updateWatchlist(userId: string, animeId: string, input: { status?: WatchStatus; episode?: number }) {
+  /**
+   * Regroupe les saisons d'une série : on remonte les relations « saison précédente » (jusqu'à 12)
+   * avec les fiches connues. La série prend l'identifiant de la plus ancienne saison atteinte.
+   */
+  async franchises(animes: Pick<Anime, 'id' | 'prequelId'>[]) {
+    const prequel = new Map<string, string | null>(animes.map((a) => [a.id, a.prequelId]));
+    let frontier = [...new Set(animes.map((a) => a.prequelId).filter((id): id is string => !!id && !prequel.has(id)))];
+    for (let i = 0; i < 6 && frontier.length; i++) {
+      const found = await this.prisma.anime.findMany({ where: { id: { in: frontier } }, select: { id: true, prequelId: true } });
+      for (const a of found) prequel.set(a.id, a.prequelId);
+      frontier = [...new Set(found.map((a) => a.prequelId).filter((id): id is string => !!id && !prequel.has(id)))];
+    }
+    return (id: string) => {
+      let cur = id;
+      for (let i = 0; i < 12; i++) {
+        const p = prequel.get(cur);
+        if (!p || p === id) break;
+        cur = p;
+      }
+      return cur;
+    };
+  }
+
+  async updateWatchlist(userId: string, animeId: string, input: { status?: WatchStatus; episode?: number; seals?: WatchSeal[]; note?: string | null }) {
     const [anime] = await this.ensure([animeId]);
     const before = await this.prisma.watchlistEntry.findUnique({ where: { userId_animeId: { userId, animeId } } });
     let episode = input.episode ?? before?.episode ?? 0;
     if (anime!.episodes) episode = Math.min(episode, anime!.episodes);
     let status = input.status ?? before?.status ?? 'watching';
+    // Dernier épisode vu : l'anime passe dans « Vus ». Marqué vu d'un coup : tous les épisodes le sont.
     if (anime!.episodes && episode >= anime!.episodes && input.status === undefined) status = 'completed';
+    if (input.status === 'completed' && input.episode === undefined && anime!.episodes) episode = anime!.episodes;
+    const finishedAt = status === 'completed' ? (before?.status === 'completed' ? before.finishedAt : new Date()) : null;
+    const data = {
+      status,
+      episode,
+      finishedAt,
+      ...(input.seals !== undefined ? { seals: [...new Set(input.seals)] } : {}),
+      ...(input.note !== undefined ? { note: input.note || null } : {}),
+    };
     const entry = await this.prisma.watchlistEntry.upsert({
       where: { userId_animeId: { userId, animeId } },
-      create: { userId, animeId, status, episode },
-      update: { status, episode },
+      create: { userId, animeId, ...data },
+      update: data,
     });
     const delta = entry.episode - (before?.episode ?? 0);
     if (delta > 0) {
+      await this.prisma.watchLog.create({ data: { userId, animeId, episodes: delta } });
       this.events.emit(Events.EpisodeWatched, { userId, animeId, episode: entry.episode, count: delta } satisfies EpisodeWatchedEvent);
     }
-    return { status: entry.status, episode: entry.episode };
+    return { status: entry.status, episode: entry.episode, seals: entry.seals, note: entry.note, finishedAt: entry.finishedAt?.toISOString() ?? null };
   }
 
   async nextEpisode(userId: string, animeId: string) {
+    const [anime] = await this.ensure([animeId]);
     const entry = await this.prisma.watchlistEntry.findUnique({ where: { userId_animeId: { userId, animeId } } });
-    return this.updateWatchlist(userId, animeId, { episode: (entry?.episode ?? 0) + 1 });
+    const episode = (entry?.episode ?? 0) + 1;
+    // Un anime « À voir » ou abandonné qu'on reprend repasse « En cours » (sauf s'il est fini d'un coup).
+    const resume = (entry?.status === 'planned' || entry?.status === 'dropped') && !(anime!.episodes && episode >= anime!.episodes);
+    return this.updateWatchlist(userId, animeId, { episode, ...(resume ? { status: 'watching' as const } : {}) });
   }
 
   async removeFromWatchlist(userId: string, animeId: string) {

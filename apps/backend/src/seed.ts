@@ -84,6 +84,15 @@ async function main() {
     ],
     skipDuplicates: true,
   });
+  // Grimoires des membres de démo (Kami-sama a bien sûr le trèfle à cinq feuilles).
+  const grimoires: Record<string, [number, string]> = {
+    kami_sama: [5, 'lumiere'], ren_sensei: [3, 'vent'], aiko_art: [4, 'reve'], kenji: [3, 'foudre'],
+    yuna: [3, 'eau'], sora: [4, 'feu'], mika: [3, 'glace'], kofi: [3, 'terre'],
+  };
+  await prisma.grimoire.createMany({
+    data: Object.entries(grimoires).map(([u, [leaves, magic]]) => ({ userId: ids[u]!, leaves, magic })),
+    skipDuplicates: true,
+  });
 
   // Tout le monde suit tout le monde, sauf Mika qui débute.
   const follows = Object.keys(ids).flatMap((a) =>

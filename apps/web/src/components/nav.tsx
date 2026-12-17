@@ -7,20 +7,32 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useConversations, useMe } from '@tomodachi/client';
+import type { CloverLeaves } from '@tomodachi/design-tokens';
+import { CloverIcon } from './grimoire';
 import { Icon, type IconName } from './icon';
 import { Avatar, cx, Kami } from './ui';
 
 gsap.registerPlugin(useGSAP);
 
-const ITEMS: { icon: IconName; label: string; href: string; match: string[]; badge?: 'messages' | 'notifications' }[] = [
+type NavItem = { icon: IconName | 'clover'; label: string; href: string; match: string[]; badge?: 'messages' | 'notifications' };
+const ITEMS: NavItem[] = [
   { icon: 'house', label: 'Fil', href: '/feed', match: ['/feed', '/publication'] },
   { icon: 'compass', label: 'Explorer', href: '/explorer', match: ['/explorer', '/anime', '/radar'] },
+  { icon: 'clover', label: 'Grimoire', href: '/grimoire', match: ['/grimoire', '/watchlist'] },
   { icon: 'shield', label: 'Guild', href: '/guild', match: ['/guild', '/arc'] },
   { icon: 'chat-circle', label: 'Messages', href: '/messages', match: ['/messages', '/conversation'], badge: 'messages' },
   { icon: 'bell-simple', label: 'Notifications', href: '/notifications', match: ['/notifications'], badge: 'notifications' },
 ];
-const R = 146;
-const RL = 204;
+const R = 160;
+const RL = 220;
+/** Six gouttes réparties sur un quart de cercle. */
+const STEP = 90 / (ITEMS.length - 1);
+
+/** L'icône d'une entrée : le trèfle du grimoire (3, 4 ou 5 feuilles) ou une icône Phosphor. */
+function NavIcon({ icon, size, on, leaves }: { icon: NavItem['icon']; size: number; on: boolean; leaves: CloverLeaves }) {
+  if (icon === 'clover') return <CloverIcon leaves={leaves} size={size} weight={on ? 'fill' : 'regular'} />;
+  return <Icon name={icon} size={size} weight={on ? 'fill' : 'regular'} />;
+}
 
 function useBadges() {
   const me = useMe();
@@ -64,8 +76,10 @@ export function GooNav() {
     { dependencies: [open], scope: root },
   );
 
+  const me = useMe();
+  const g = me.data?.grimoire;
   const pos = (i: number, r: number) => {
-    const a = ((90 + 22.5 * i) * Math.PI) / 180;
+    const a = ((90 + STEP * i) * Math.PI) / 180;
     return { x: r * Math.cos(a), y: -r * Math.sin(a) };
   };
 
@@ -90,7 +104,14 @@ export function GooNav() {
               const on = it.match.some((m) => path.startsWith(m));
               const s = on ? 56 : 50;
               return (
-                <span key={it.href} data-drop data-dx={-x} data-dy={-y} className="absolute rounded-full" style={{ left: 30 + x - s / 2, top: 30 + y - s / 2, width: s, height: s, background: 'var(--slime)' }} />
+                <span
+                  key={it.href}
+                  data-drop
+                  data-dx={-x}
+                  data-dy={-y}
+                  className={cx('absolute rounded-full', it.icon === 'clover' && g && `magic-${g.magic}`)}
+                  style={{ left: 30 + x - s / 2, top: 30 + y - s / 2, width: s, height: s, background: it.icon === 'clover' ? 'radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--tomo-magic) 50%, white), var(--tomo-magic) 55%, var(--tomo-magic-strong))' : 'var(--slime)' }}
+                />
               );
             })}
           </div>
@@ -111,10 +132,10 @@ export function GooNav() {
                     data-dy={-y}
                     aria-label={it.label}
                     aria-current={on ? 'page' : undefined}
-                    className={cx('absolute flex items-center justify-center rounded-full text-white', on && 'shadow-[0_0_0_3px_rgba(255,255,255,.9)]')}
+                    className={cx('absolute flex items-center justify-center rounded-full text-white', on && 'shadow-[0_0_0_3px_rgba(255,255,255,.9)]', it.icon === 'clover' && g && `magic-${g.magic} text-on-magic`)}
                     style={{ left: 30 + x - s / 2, top: 30 + y - s / 2, width: s, height: s }}
                   >
-                    <Icon name={it.icon} size={23} weight={on ? 'fill' : 'regular'} />
+                    <NavIcon icon={it.icon} size={it.icon === 'clover' ? 26 : 23} on={on} leaves={g?.leaves ?? 4} />
                     {n > 0 && (
                       <span className="absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-white bg-[#11133C] px-1 text-[10.5px] font-bold">{n}</span>
                     )}
@@ -147,7 +168,7 @@ export function GooNav() {
   );
 }
 
-const RAIL: { icon: IconName; label: string; href: string; match: string[]; badge?: 'messages' | 'notifications' }[] = [
+const RAIL: NavItem[] = [
   ...ITEMS,
   { icon: 'trophy', label: 'Arc', href: '/arc', match: ['/arc'] },
   { icon: 'crosshair', label: 'Radar nakama', href: '/radar', match: ['/radar'] },
@@ -168,14 +189,20 @@ export function Rail() {
       {RAIL.map((it) => {
         const on = it.match.some((m) => path.startsWith(m));
         const n = it.badge ? badges[it.badge] : 0;
+        const clover = it.icon === 'clover';
+        const g = me.data?.grimoire;
         return (
           <Link
             key={it.href}
             href={it.href}
             aria-current={on ? 'page' : undefined}
-            className={cx('flex h-12 items-center gap-3 rounded-pill px-4 text-[15px] font-bold transition-colors', on ? 'slime text-white' : 'text-ink hover:bg-primary-soft')}
+            className={cx(
+              'flex h-12 items-center gap-3 rounded-pill px-4 text-[15px] font-bold transition-colors',
+              on ? (clover ? 'magic-fill' : 'slime text-white') : 'text-ink hover:bg-primary-soft',
+              clover && g && `magic-${g.magic}`,
+            )}
           >
-            <Icon name={it.icon} size={22} weight={on ? 'fill' : 'regular'} />
+            <span className={cx('flex', clover && !on && 'text-magic-strong')}><NavIcon icon={it.icon} size={22} on={on} leaves={g?.leaves ?? 4} /></span>
             <span className="flex-1">{it.label}</span>
             {n > 0 && <span className={cx('rounded-full px-2 text-[11.5px]', on ? 'bg-white/25' : 'bg-night text-on-night dark:bg-primary')}>{n}</span>}
           </Link>

@@ -14,6 +14,10 @@ export interface AnimeData {
   status: string | null;
   nextEpisodeAt: Date | null;
   description?: string | null;
+  /** Saison précédente (relation PREQUEL), si AniList la donne. */
+  prequelId?: string | null;
+  /** Autres titres (romaji, anglais, natif, synonymes) : servent à reconnaître un titre collé. */
+  altTitles?: string[];
 }
 
 /** Source du catalogue d'animes. En production : AniList. Les tests la remplacent par une fausse source. */
@@ -21,9 +25,16 @@ export abstract class AnimeProvider {
   abstract search(q: string, page: number): Promise<AnimeData[]>;
   abstract get(id: string): Promise<AnimeData | null>;
   abstract trending(): Promise<AnimeData[]>;
+  /** Plusieurs recherches d'un coup (import d'une liste) : 5 résultats par titre, les plus proches d'abord. */
+  async searchMany(queries: string[]): Promise<AnimeData[][]> {
+    const out: AnimeData[][] = [];
+    for (const q of queries) out.push((await this.search(q, 1).catch(() => [])).slice(0, 5));
+    return out;
+  }
 }
 
-const FIELDS = `id title { romaji english native } coverImage { large } bannerImage episodes seasonYear genres averageScore status nextAiringEpisode { airingAt } description(asHtml: false)`;
+const BASE = `id title { romaji english native } synonyms coverImage { large } bannerImage episodes seasonYear genres averageScore status nextAiringEpisode { airingAt } relations { edges { relationType(version: 2) node { id type } } }`;
+const FIELDS = `${BASE} description(asHtml: false)`;
 
 interface AniListMedia {
   id: number;
@@ -36,7 +47,9 @@ interface AniListMedia {
   averageScore: number | null;
   status: string | null;
   nextAiringEpisode: { airingAt: number } | null;
-  description: string | null;
+  description?: string | null;
+  synonyms?: string[] | null;
+  relations?: { edges: { relationType: string; node: { id: number; type: string } }[] } | null;
 }
 
 @Injectable()
@@ -74,6 +87,8 @@ export class AniListProvider extends AnimeProvider {
       status: m.status,
       nextEpisodeAt: m.nextAiringEpisode ? new Date(m.nextAiringEpisode.airingAt * 1000) : null,
       description: m.description?.replace(/<[^>]+>/g, '') ?? null,
+      prequelId: m.relations ? (m.relations.edges.find((e) => e.relationType === 'PREQUEL' && e.node.type === 'ANIME')?.node.id.toString() ?? null) : undefined,
+      altTitles: [m.title.romaji, m.title.english, m.title.native, ...(m.synonyms ?? [])].filter((t): t is string => !!t),
     };
   }
 
@@ -100,5 +115,21 @@ export class AniListProvider extends AnimeProvider {
       {},
     );
     return data.data.Page.media.map((m) => this.map(m));
+  }
+
+  /** Une seule requête GraphQL pour dix titres (alias q0…q9) : AniList limite le nombre de requêtes par minute. */
+  override async searchMany(queries: string[]) {
+    const out: AnimeData[][] = [];
+    for (let i = 0; i < queries.length; i += 10) {
+      const chunk = queries.slice(i, i + 10);
+      const vars = chunk.map((_, j) => `$q${j}: String`).join(', ');
+      const body = chunk.map((_, j) => `q${j}: Page(perPage: 5) { media(search: $q${j}, type: ANIME, isAdult: false, sort: SEARCH_MATCH) { ${BASE} } }`).join(' ');
+      const data = await this.query<{ data: Record<string, { media: AniListMedia[] } | null> | null }>(
+        `query (${vars}) { ${body} }`,
+        Object.fromEntries(chunk.map((q, j) => [`q${j}`, q])),
+      );
+      chunk.forEach((_, j) => out.push((data.data?.[`q${j}`]?.media ?? []).map((m) => this.map(m))));
+    }
+    return out;
   }
 }

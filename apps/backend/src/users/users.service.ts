@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 import { SocialService } from '../social/social.service.js';
 import { StorageService } from '../storage/storage.service.js';
+import { toGrimoireCover } from '../grimoire/mappers.js';
 import { toUserCard, userCardSelect } from './mappers.js';
 
 @Injectable()
@@ -45,6 +46,7 @@ export class UsersService {
         profile: true,
         kohaiOf: { select: { senpai: { select: userCardSelect } } },
         accounts: { select: { providerId: true } },
+        grimoire: true,
       },
     });
     if (!user) throw new NotFoundException('Compte introuvable.');
@@ -75,6 +77,7 @@ export class UsersService {
       senpai: user.kohaiOf ? toUserCard(user.kohaiOf.senpai, this.storage) : null,
       unreadNotifications: unread,
       card: { rarity: cardRarity(p?.level ?? 1), number: cardNumber(user.id) },
+      grimoire: toGrimoireCover(user.grimoire),
       createdAt: user.createdAt.toISOString(),
     };
   }
@@ -142,7 +145,7 @@ export class UsersService {
   async profile(username: string, viewerId: string, staff: boolean) {
     const user = await this.prisma.user.findUnique({
       where: { username: username.toLowerCase() },
-      select: { ...userCardSelect, banned: true, createdAt: true, profile: { select: { ...userCardSelect.profile.select, city: true, bannerKey: true } } },
+      select: { ...userCardSelect, banned: true, createdAt: true, grimoire: true, profile: { select: { ...userCardSelect.profile.select, city: true, bannerKey: true } } },
     });
     if (!user || (user.banned && !staff)) throw new NotFoundException('Ce membre n’existe pas.');
     const relation = await this.social.relation(viewerId, user.id);
@@ -170,6 +173,7 @@ export class UsersService {
       senpai: senpai ? toUserCard(senpai.senpai, this.storage) : null,
       card: { rarity: cardRarity(user.profile?.level ?? 1), number: cardNumber(user.id) },
       badges: badges.map((b) => ({ slug: b.badge.slug, name: b.badge.name, description: b.badge.description, icon: b.badge.icon, earnedAt: b.earnedAt.toISOString() })),
+      grimoire: toGrimoireCover(user.grimoire),
       createdAt: user.createdAt.toISOString(),
     };
   }

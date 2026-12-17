@@ -15,7 +15,12 @@ module.exports = {
         "line": "rgb(var(--tomo-line) / <alpha-value>)",
         "night": "rgb(var(--tomo-night) / <alpha-value>)",
         "on-night": "rgb(var(--tomo-on-night) / <alpha-value>)",
-        "danger": "rgb(var(--tomo-danger) / <alpha-value>)"
+        "danger": "rgb(var(--tomo-danger) / <alpha-value>)",
+        "magic": "rgb(var(--tomo-magic) / <alpha-value>)",
+        "magic-strong": "rgb(var(--tomo-magic-strong) / <alpha-value>)",
+        "magic-soft": "rgb(var(--tomo-magic-soft) / <alpha-value>)",
+        "on-magic": "rgb(var(--tomo-on-magic) / <alpha-value>)",
+        "gold": "rgb(var(--tomo-gold) / <alpha-value>)"
       },
       "borderRadius": {
         "sm": "12px",

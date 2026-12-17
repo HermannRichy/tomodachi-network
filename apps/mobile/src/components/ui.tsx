@@ -342,7 +342,7 @@ export function Stat({ value, label }: { value: ReactNode; label: string }) {
   );
 }
 
-export function Tabs<K extends string>({ items, value, onChange, className }: { items: { id: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void; className?: string }) {
+export function Tabs<K extends string>({ items, value, onChange, className, accent = 'primary' }: { items: { id: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void; className?: string; accent?: 'primary' | 'magic' }) {
   return (
     <View className={cx('flex-row gap-[22px]', className)}>
       {items.map((t) => {
@@ -351,9 +351,9 @@ export function Tabs<K extends string>({ items, value, onChange, className }: { 
           <Pressable key={t.id} onPress={() => { tap(); onChange(t.id); }} accessibilityRole="tab" accessibilityState={{ selected: on }} className="min-h-11 items-center justify-center pb-2">
             <View className="flex-row items-center gap-1.5">
               <T weight={on ? 'bold' : 'semibold'} className={cx('text-[15px]', on ? 'text-ink' : 'text-ink-muted')}>{t.label}</T>
-              {t.count != null && <View className="rounded-pill bg-primary-soft px-1.5"><T weight="bold" className="text-[11px] text-primary-strong">{t.count}</T></View>}
+              {t.count != null && <View className={cx('rounded-pill px-1.5', accent === 'magic' ? 'bg-magic-soft' : 'bg-primary-soft')}><T weight="bold" className={cx('text-[11px]', accent === 'magic' ? 'text-magic-strong' : 'text-primary-strong')}>{t.count}</T></View>}
             </View>
-            {on && <View className="absolute bottom-0 h-[3px] w-[18px] rounded-sm bg-primary" />}
+            {on && <View className={cx('absolute bottom-0 h-[3px] w-[18px] rounded-sm', accent === 'magic' ? 'bg-magic' : 'bg-primary')} />}
           </Pressable>
         );
       })}

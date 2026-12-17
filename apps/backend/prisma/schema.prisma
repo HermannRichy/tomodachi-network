@@ -76,6 +76,8 @@ model User {
   hostedParties     WatchParty[]
   partyMemberships  WatchPartyMember[]
   danmaku           Danmaku[]
+  grimoire          Grimoire?
+  watchLogs         WatchLog[]
 
   @@map("user")
 }
@@ -244,12 +246,15 @@ model Anime {
   averageScore  Int?
   status        String?
   nextEpisodeAt DateTime?
+  /// Saison précédente sur AniList (relation PREQUEL) : sert à regrouper les saisons d'une série.
+  prequelId     String?
   fetchedAt     DateTime         @default(now())
   favorites     FavoriteAnime[]
   watchlist     WatchlistEntry[]
   posts         PostAnime[]
   moments       EpisodeMoment[]
   watchParties  WatchParty[]
+  watchLogs     WatchLog[]
 
   @@map("anime")
 }
@@ -272,19 +277,57 @@ enum WatchStatus {
   dropped
 }
 
+enum WatchSeal {
+  pepite
+  poignant
+  fou_rire
+  chill
+}
+
 model WatchlistEntry {
-  userId    String
-  animeId   String
-  status    WatchStatus @default(watching)
-  episode   Int         @default(0)
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
+  userId     String
+  animeId    String
+  status     WatchStatus @default(watching)
+  episode    Int         @default(0)
+  /// Sceaux du grimoire.
+  seals      WatchSeal[] @default([])
+  note       String?
+  finishedAt DateTime?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
   user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   anime     Anime       @relation(fields: [animeId], references: [id], onDelete: Cascade)
 
   @@id([userId, animeId])
   @@index([userId, status])
   @@map("watchlist_entry")
+}
+
+// ─── Grimoire ──────────────────────────────────────────────────────────────
+
+/// Trèfle (3, 4 ou 5 feuilles) et magie, tirés une seule fois.
+model Grimoire {
+  userId  String   @id
+  leaves  Int
+  magic   String
+  drawnAt DateTime @default(now())
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("grimoire")
+}
+
+/// Journal des épisodes vus : « Mon année » et la remise des esprits élémentaires en fin d'année.
+model WatchLog {
+  id        String   @id @default(cuid())
+  userId    String
+  animeId   String
+  episodes  Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  anime     Anime    @relation(fields: [animeId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("watch_log")
 }
 
 // ─── Médias ────────────────────────────────────────────────────────────────

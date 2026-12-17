@@ -26,7 +26,7 @@ export default function Settings() {
         <Glass><Row icon={theme === 'dark' ? 'moon' : 'sun'} title="Mode sombre" sub="Le thème clair reste celui par défaut" right={<Toggle value={theme === 'dark'} onChange={(v) => setTheme(v ? 'dark' : 'light')} />} /></Glass>
         <Overline className="px-1">Contenu</Overline>
         <Glass>
-          <Row icon="eye-slash" title="Masquer les spoilers" sub="Selon ta progression dans la watchlist" right={<Toggle value={!!m?.hideSpoilers} onChange={(v) => update.mutate({ hideSpoilers: v })} />} />
+          <Row icon="eye-slash" title="Masquer les spoilers" sub="Selon ta progression dans ton grimoire" right={<Toggle value={!!m?.hideSpoilers} onChange={(v) => update.mutate({ hideSpoilers: v })} />} />
           <View className="h-px bg-line" />
           <Row icon="bell-simple" title="Notifications push" right={<Toggle value={!!m?.pushEnabled} onChange={(v) => update.mutate({ pushEnabled: v })} />} />
           <View className="h-px bg-line" />
@@ -36,7 +36,7 @@ export default function Settings() {
         <Glass>
           <Row icon="pencil-simple" title="Modifier le profil" href="/modifier-profil" />
           <View className="h-px bg-line" />
-          <Row icon="television" title="Ma watchlist" href="/watchlist" />
+          <Row icon="scroll" title="Mon grimoire" href="/grimoire" />
           <View className="h-px bg-line" />
           <Row icon="handshake" title="Senpai et kohai" href="/senpai" />
           <View className="h-px bg-line" />

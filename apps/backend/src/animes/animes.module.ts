@@ -7,6 +7,6 @@ import { AnimesService } from './animes.service.js';
 @Module({
   controllers: [AnimesController],
   providers: [AnimesService, { provide: AnimeProvider, useClass: AniListProvider }],
-  exports: [AnimesService],
+  exports: [AnimesService, AnimeProvider],
 })
 export class AnimesModule {}

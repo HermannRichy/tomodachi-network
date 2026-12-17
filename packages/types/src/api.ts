@@ -82,7 +82,13 @@ export const WatchStatus = z.enum(['watching', 'completed', 'planned', 'dropped'
 export type WatchStatus = z.infer<typeof WatchStatus>;
 
 export const WatchlistUpdateInput = z
-  .object({ status: WatchStatus, episode: z.number().int().min(0).max(5000) })
+  .object({
+    status: WatchStatus,
+    episode: z.number().int().min(0).max(5000),
+    /** Sceaux du grimoire (Pépite, Poignant, Fou rire, Chill). */
+    seals: z.array(z.enum(['pepite', 'poignant', 'fou_rire', 'chill'])).max(4),
+    note: z.string().trim().max(280).nullable(),
+  })
   .partial();
 export type WatchlistUpdateInput = z.infer<typeof WatchlistUpdateInput>;
 

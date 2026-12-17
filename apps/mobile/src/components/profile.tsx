@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Share, Text, View, useWindowDimensions } from 'react-native';
 import { Holo, Lens, Screen } from './glass';
+import { MagicChip } from './grimoire';
 import { Icon } from './icon';
 import { PostCard } from './post';
 import { Avatar, Badge3D, Button, Empty, Glass, Img, JpMark, Ring, Skeleton, T, Tabs } from './ui';
@@ -52,6 +53,7 @@ export function Profile({ username, mine = false }: { username: string; mine?: b
                 </View>
                 <T className="mt-0.5 text-[13px] text-ink-muted">@{p.username}{p.city ? ` · ${p.city}` : ''}</T>
                 <T weight="bold" className="mt-2 text-[13px] text-primary-strong">{classLabel[p.playerClass]} · Niv {p.level}</T>
+                {p.grimoire && <MagicChip grimoire={p.grimoire} onPress={mine ? () => router.push('/grimoire') : undefined} />}
               </View>
             </View>
             <View className="mt-4 flex-row items-center border-t border-line pt-3.5">
